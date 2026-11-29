@@ -3927,7 +3927,6 @@ def _(anywidget, base64, genai, json, math, mo, np, os, re, traitlets, types):
             initial_key="",
         )
     )
-    studio_widget
     return (
         AI_PROBLEM_SCHEMA,
         PRESET_STATES,
@@ -3941,13 +3940,1821 @@ def _(anywidget, base64, genai, json, math, mo, np, os, re, traitlets, types):
     )
 
 
+@app.cell
+def _(anywidget, base64, env_key, genai, json, math, mo, re, traitlets, types):
+    # =========================================================================
+    # ЧАСТЬ 2. ЛЕКЦИИ 21–25: ГРИН · ПОВЕРХНОСТИ · ПОТОК · СТОКС · ПОЛЯРНЫЕ · ТРОЙНЫЕ
+    # =========================================================================
+    TWO_PI = 2 * math.pi
+
+    def _sp(pid, topic, title, status, **kw):
+        d = {
+            "preset_id": pid, "topic": topic, "title": title, "status": status,
+            "X": "t", "Y": "t", "Z": "0", "P": "0", "Q": "0", "R": "0", "f": "1",
+            "gy1": "0", "gy2": "1", "Z1": "0", "Z2": "1",
+            "s0": 0.0, "s1": 1.0, "t0": 0.0, "t1": 1.0,
+            "prog": 1.0, "p1": 0.5, "p2": 0.5, "p3": 0.5,
+            "flip": False, "anim": "none",
+            "hx": 0.0, "hy": 0.0, "has_hole": False,
+            "note": "", "solution": None,
+        }
+        d.update(kw)
+        return d
+
+    _SPH = dict(X="sin(s)*cos(t)", Y="sin(s)*sin(t)", Z="cos(s)", s0=0.0, s1=math.pi, t0=0.0, t1=TWO_PI)
+
+    _presets = [
+        # ---- 1. Теорема Грина ----
+        _sp("green_ellipse", "green",
+            "Теорема Грина: эллипс 2×1.2 и поле F = [-y + xy, x + x²]",
+            "🔄 ∮ по границе (против часовой) = ∬ внутри от «микро-вихрей» rot F = Q_x − P_y = 2 + x",
+            X="2*cos(t)", Y="1.2*sin(t)", P="-y + x*y", Q="x + x^2", t0=0.0, t1=TWO_PI,
+            prog=0.6, p1=8,
+            note="Эллипс: ∬(2+x)dA = 2·π·a·b = 2π·2·1.2 = 15.080"),
+        _sp("green_limacon", "green",
+            "Теорема Грина: «лимасон» и поле F = [sin y, xy]",
+            "🔄 Тут rot F = y − cos y меняет знак: часть плиток красные (+), часть синие (−) — а итог всё равно равен ∮",
+            X="1.2*cos(t)*(1+0.35*cos(t))", Y="1.2*sin(t)*(1+0.35*cos(t))", P="sin(y)", Q="x*y",
+            t0=0.0, t1=TWO_PI, prog=0.6, p1=9),
+        # ---- 2. Площадь через обход ----
+        _sp("area_ellipse", "area",
+            "Площадь эллипса через обход: F = ½[-y, x], rot F ≡ 1",
+            "📐 Вместо ∬ с корнями — один обход периметра: A = ∮ ½(x dy − y dx)",
+            X="2*cos(t)", Y="1.2*sin(t)", P="-y/2", Q="x/2", t0=0.0, t1=TWO_PI, prog=0.7, p1=8,
+            note="Точный ответ: π·a·b = π·2·1.2 = 7.540"),
+        _sp("area_astroid", "area",
+            "Площадь астроиды x = 2cos³t, y = 2sin³t",
+            "📐 Фигура со сложным краем: двойной интеграл больно, а обход по t — две строки",
+            X="2*cos(t)^3", Y="2*sin(t)^3", P="-y/2", Q="x/2", t0=0.0, t1=TWO_PI, prog=0.7, p1=10,
+            note="Точный ответ: 3πa²/8 = 3π·4/8 = 4.712"),
+        # ---- 3. Консервативные поля и «дырка» ----
+        _sp("cons_ok", "conserv",
+            "Консервативное поле F = [2xy + 1, x² − y]: rot F = 0 везде",
+            "✅ Ротор ≡ 0 на всей плоскости → работа по любой замкнутой петле = 0 → есть потенциал f = x²y + x − y²/2",
+            P="2*x*y + 1", Q="x^2 - y", prog=1.0, p1=1.2, p2=0.5, p3=0.3),
+        _sp("cons_hole", "conserv",
+            "Ловушка с «дыркой»: H = [-y, x]/(x²+y²)",
+            "⚠️ Ротор = 0 везде, где поле определено, но петля вокруг выколотой точки (0,0) даёт ∮ = 2π ≠ 0",
+            P="-y/(x^2+y^2)", Q="x/(x^2+y^2)", has_hole=True, hx=0.0, hy=0.0,
+            prog=1.0, p1=1.0, p2=0.3, p3=0.0),
+        # ---- 4. Параметризованные поверхности ----
+        _sp("surf_cyl", "surface",
+            "Φ(s,t) = [cos s, sin s, t]: плоский коврик сворачивается в цилиндр",
+            "🧻 D = [0,2π]×[0,2] — резиновый коврик; Φ сворачивает его в трубку",
+            X="cos(s)", Y="sin(s)", Z="t", s0=0.0, s1=TWO_PI, t0=0.0, t1=2.0, prog=0.8, p1=10),
+        _sp("surf_sphere", "surface",
+            "Φ(s,t) = [sin s cos t, sin s sin t, cos s]: коврик → сфера",
+            "🌍 Верхний и нижний край прямоугольника стягиваются в полюса, боковые швы склеиваются",
+            prog=0.8, p1=10, **_SPH),
+        # ---- 5. Касательная плоскость, нормаль, регулярность ----
+        _sp("tan_sphere", "tangent",
+            "Нормаль Φ_s × Φ_t на сфере: двигай точку к полюсу и смотри, как |n| → 0",
+            "📍 Φ_s, Φ_t — касательные к сетке, Φ_s×Φ_t — нормаль; на полюсах s = 0 и s = π клетка схлопывается",
+            prog=0.5, p1=0.15, p2=0.3, **_SPH),
+        _sp("tan_hill", "tangent",
+            "Холм Φ(s,t) = [s, t, 1.2·e^(−s²−t²)]: регулярны все точки",
+            "⛰️ Для графика z = g(s,t) всегда Φ_s×Φ_t = (−g_s, −g_t, 1) ≠ 0",
+            X="s", Y="t", Z="1.2*exp(-(s^2+t^2))", s0=-2.0, s1=2.0, t0=-2.0, t1=2.0,
+            prog=0.5, p1=0.4, p2=0.6),
+        # ---- 6. Скалярный поверхностный интеграл ----
+        _sp("sc_sphere", "scalar",
+            "∬_S (1 + z²) dA по единичной сфере",
+            "🧩 Режем сферу на лоскутки dA = ‖Φ_s×Φ_t‖ ds dt и умножаем на «плотность» f",
+            f="1 + z^2", prog=0.55, p1=18,
+            note="Площадь = 4π = 12.566; ∬ z² dA = 4π/3 → всего 16.755", **_SPH),
+        _sp("sc_dome", "scalar",
+            "∬_S (x² + y²) dA по куполу z = 1 − r²",
+            "🧩 Масса оболочки с плотностью f = x² + y² (чем дальше от оси, тем тяжелее)",
+            X="s*cos(t)", Y="s*sin(t)", Z="1 - s^2", f="x^2 + y^2",
+            s0=0.0, s1=1.0, t0=0.0, t1=TWO_PI, prog=0.55, p1=18),
+        # ---- 7. Поток / Flux ----
+        _sp("flux_sphere", "flux",
+            "Поток F = [x, y, z] через сферу радиуса 1.2 (наружная нормаль)",
+            "🪣 Сколько «ветра» пробивает оболочку насквозь: Φ_s×Φ_t смотрит наружу",
+            X="1.2*sin(s)*cos(t)", Y="1.2*sin(s)*sin(t)", Z="1.2*cos(s)",
+            P="x", Q="y", R="z", s0=0.0, s1=math.pi, t0=0.0, t1=TWO_PI, prog=0.6, p1=18,
+            note="Ответ: 4πr³ = 4π·1.728 = 21.715 (поток = 3·объём)"),
+        _sp("flux_cyl", "flux",
+            "Поток F = [x, y, 0] через боковую стенку цилиндра",
+            "🪣 Поле везде перпендикулярно стенке → в зачёт идёт целиком",
+            X="cos(s)", Y="sin(s)", Z="t", P="x", Q="y", R="0",
+            s0=0.0, s1=TWO_PI, t0=0.0, t1=2.0, prog=0.6, p1=18,
+            note="Ответ: 2π·1·2 = 12.566"),
+        # ---- 8. Теорема Стокса ----
+        _sp("stokes_hemi", "stokes",
+            "Стокс: полусфера z ≥ 0 и поле F = [-y, x, 0]",
+            "🧶 ∮ по ободку (единичная окружность) = ∬ (rot F)·dA через купол",
+            X="sin(s)*cos(t)", Y="sin(s)*sin(t)", Z="cos(s)", P="-y", Q="x", R="0",
+            s0=0.0, s1=math.pi / 2, t0=0.0, t1=TWO_PI, prog=0.6, p1=24,
+            note="Ответ: 2π = 6.283 — для ЛЮБОЙ поверхности с тем же ободком"),
+        _sp("stokes_disk", "stokes",
+            "Стокс: плоский диск вместо купола — тот же ободок, тот же ответ",
+            "🧶 Меняем форму плёнки — а поток ротора не меняется, потому что край тот же",
+            X="s*cos(t)", Y="s*sin(t)", Z="0", P="-y", Q="x", R="0",
+            s0=0.0, s1=1.0, t0=0.0, t1=TWO_PI, prog=0.6, p1=24,
+            note="Ответ: 2π = 6.283 (rot F = (0,0,2), площадь π)"),
+        _sp("stokes_paraboloid", "stokes",
+            "Стокс: параболоид-колпак z = 1 − r² на том же ободке",
+            "🧶 Ещё одна «плёнка» на проволочном кольце x² + y² = 1",
+            X="s*cos(t)", Y="s*sin(t)", Z="1 - s^2", P="-y", Q="x", R="0",
+            s0=0.0, s1=1.0, t0=0.0, t1=TWO_PI, prog=0.6, p1=24,
+            note="Ответ: 2π = 6.283"),
+        # ---- 9. Полярные координаты ----
+        _sp("polar_gauss", "polar",
+            "Полярные координаты: ∬ e^(−x²−y²) dA по кругу радиуса 2",
+            "🎯 Круг с корнями ±√(R²−x²) → обычный прямоугольник [0,2]×[0,2π], цена — множитель r",
+            f="exp(-(x^2+y^2))", s0=0.0, s1=2.0, t0=0.0, t1=TWO_PI, prog=0.7, p1=14, p2=1.0,
+            note="Точный ответ: π(1 − e⁻⁴) = 3.084"),
+        _sp("polar_sector", "polar",
+            "Полярные координаты: ∬ (x² + y²) dA по полукольцу 0.5 ≤ r ≤ 2, 0 ≤ θ ≤ π",
+            "🎯 Кольцевой сектор тоже превращается в прямоугольник",
+            f="x^2 + y^2", s0=0.5, s1=2.0, t0=0.0, t1=math.pi, prog=0.7, p1=14, p2=1.0,
+            note="Точный ответ: π(2⁴ − 0.5⁴)/4 = 12.52"),
+        # ---- 10. Тройные интегралы ----
+        _sp("tri_tetra", "triple",
+            "Тетраэдр x + y + z ≤ 1 в первом октанте",
+            "🧊 Тень D: x ∈ [0,1], 0 ≤ y ≤ 1−x. Пол z = 0, крыша z = 1 − x − y",
+            gy1="0", gy2="1 - x", Z1="0", Z2="1 - x - y", f="1", s0=0.0, s1=1.0,
+            prog=0.7, p1=0.3, p2=0.3, p3=24,
+            note="Точный ответ: 1/6 = 0.1667"),
+        _sp("tri_paraboloid", "triple",
+            "Тело между параболоидом z = x² + y² и плоскостью z = 4",
+            "🧊 Тень — круг x² + y² ≤ 4; лазер идёт снизу вверх от параболоида до крыши",
+            gy1="-sqrt(4 - x^2)", gy2="sqrt(4 - x^2)", Z1="x^2 + y^2", Z2="4", f="1",
+            s0=-2.0, s1=2.0, prog=0.7, p1=0.4, p2=0.5, p3=26,
+            note="Точный ответ: 8π = 25.133"),
+    ]
+    SURF_PRESETS = {p["preset_id"]: p for p in _presets}
+    SURF_DEFAULT_SLIDERS = {
+        "green": {"p1": 8}, "area": {"p1": 8}, "conserv": {"p1": 1.0, "p2": 0.3, "p3": 0.0},
+        "surface": {"p1": 10}, "tangent": {"p1": 0.4, "p2": 0.5}, "scalar": {"p1": 18},
+        "flux": {"p1": 18}, "stokes": {"p1": 24}, "polar": {"p1": 14, "p2": 1.0},
+        "triple": {"p1": 0.4, "p2": 0.5, "p3": 24},
+    }
+    SURF_FIRST = {
+        "green": "green_ellipse", "area": "area_ellipse", "conserv": "cons_ok",
+        "surface": "surf_sphere", "tangent": "tan_sphere", "scalar": "sc_sphere",
+        "flux": "flux_sphere", "stokes": "stokes_hemi", "polar": "polar_gauss", "triple": "tri_tetra",
+    }
+
+    def parse_surface_command(raw, cur):
+        low = (raw or "").lower()
+        rules = [
+            (("тройн", "объём", "объем", "z-simple", "triple", "тетраэдр", "лазер"), "triple", "tri_tetra"),
+            (("полярн", "polar", "якобиан"), "polar", "polar_gauss"),
+            (("стокс", "stokes", "обод", "плёнк", "пленк"), "stokes", "stokes_hemi"),
+            (("flux", "поток через", "сачок", "ориентаци"), "flux", "flux_sphere"),
+            (("скалярный поверх", "масса оболоч", "dA", "лоскут"), "scalar", "sc_sphere"),
+            (("касательн", "нормал", "регуляр", "полюс"), "tangent", "tan_sphere"),
+            (("параметризованн", "цилиндр", "коврик", "сфера"), "surface", "surf_sphere"),
+            (("дырк", "выколот", "ловушк"), "conserv", "cons_hole"),
+            (("консерватив", "потенциал", "градиентн"), "conserv", "cons_ok"),
+            (("площадь через", "астроид", "площадь фигур", "площадь эллипс"), "area", "area_ellipse"),
+            (("грин", "green"), "green", "green_ellipse"),
+        ]
+        for keys, topic, pid in rules:
+            if any(k.lower() in low for k in keys):
+                st = dict(SURF_PRESETS[pid])
+                st["status"] = "✅ " + st["status"]
+                return st, True
+        return dict(cur), False
+
+    SURF_AI_SCHEMA = {
+        "type": "object",
+        "properties": {
+            "topic": {"type": "string", "enum": list(SURF_FIRST.keys())},
+            "title": {"type": "string"},
+            "X": {"type": "string"}, "Y": {"type": "string"}, "Z": {"type": "string"},
+            "P": {"type": "string"}, "Q": {"type": "string"}, "R": {"type": "string"},
+            "f": {"type": "string"},
+            "gy1": {"type": "string"}, "gy2": {"type": "string"},
+            "Z1": {"type": "string"}, "Z2": {"type": "string"},
+            "s0": {"type": "number"}, "s1": {"type": "number"},
+            "t0": {"type": "number"}, "t1": {"type": "number"},
+            "problem_statement": {"type": "string"},
+            "step1_param": {"type": "string"}, "step2_deriv": {"type": "string"},
+            "step3_integrand": {"type": "string"}, "step4_answer": {"type": "string"},
+        },
+        "required": [
+            "topic", "title", "X", "Y", "Z", "P", "Q", "R", "f", "gy1", "gy2", "Z1", "Z2",
+            "s0", "s1", "t0", "t1",
+            "problem_statement", "step1_param", "step2_deriv", "step3_integrand", "step4_answer",
+        ],
+    }
+
+    def ask_gemini_surface_ai(query, api_key, cur, image_b64="", image_mime="image/png"):
+        if not api_key:
+            return cur, False, "⚠️ Введите GEMINI_API_KEY (поле справа сверху) для AI-разбора"
+        try:
+            client = genai.Client(api_key=api_key, http_options={"timeout": 30000})
+            sys_prompt = (
+                "You configure an interactive 3D/2D multivariable-calculus visualizer (Lectures 21-25). Pick ONE topic:\n"
+                "green: Green's theorem. Closed positively oriented boundary curve X(t),Y(t) (t from t0 to t1), field P(x,y),Q(x,y).\n"
+                "area: area via boundary integral. Same as green with P=-y/2, Q=x/2.\n"
+                "conserv: planar field P(x,y),Q(x,y): curl test, potential, hole problem.\n"
+                "surface: parametrized surface X(s,t),Y(s,t),Z(s,t) on [s0,s1]x[t0,t1].\n"
+                "tangent: tangent plane/normal/regular points of X(s,t),Y(s,t),Z(s,t).\n"
+                "scalar: surface scalar integral of f(x,y,z) over X(s,t),Y(s,t),Z(s,t).\n"
+                "flux: flux of F=[P,Q,R](x,y,z) through X(s,t),Y(s,t),Z(s,t) with normal Phi_s x Phi_t.\n"
+                "stokes: line integral of F=[P,Q,R] over the boundary of surface X(s,t),Y(s,t),Z(s,t) equals flux of curl F.\n"
+                "polar: f(x,y) over r in [s0,s1], theta in [t0,t1].\n"
+                "triple: z-simple body: x in [s0,s1], y between gy1(x) and gy2(x), z between Z1(x,y) and Z2(x,y), density f(x,y,z).\n"
+                "Expression syntax: JavaScript math: sin cos tan exp sqrt log abs pi, ^ for power, implicit multiplication allowed.\n"
+                "Parametrise geometric objects explicitly (circle -> cos/sin, sphere -> spherical coordinates, etc.).\n"
+                "Fill unused expression fields with '0' (and unused ranges with 0 and 1). Explain in Russian in 4 steps and give the final answer."
+            )
+            contents = []
+            if image_b64:
+                raw = image_b64.split(",", 1)[-1] if "," in image_b64 else image_b64
+                contents.append(types.Part.from_bytes(data=base64.b64decode(raw), mime_type=image_mime or "image/png"))
+                contents.append(
+                    "Распознай задачу на скриншоте, выбери тему, параметризацию, пределы и дай разбор по шагам и ответ. "
+                    + (f"Комментарий: {query}" if query else "")
+                )
+            else:
+                contents.append(f"Задача/запрос: {query}")
+            resp = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=sys_prompt, temperature=0.1,
+                    response_mime_type="application/json", response_schema=SURF_AI_SCHEMA,
+                ),
+            )
+            data = json.loads(resp.text or "{}")
+            st = dict(SURF_PRESETS[SURF_FIRST.get(data.get("topic"), "tri_tetra")])
+            for k in ("topic", "title", "X", "Y", "Z", "P", "Q", "R", "f", "gy1", "gy2", "Z1", "Z2", "s0", "s1", "t0", "t1"):
+                if k in data and data[k] is not None:
+                    st[k] = data[k]
+            st.update(SURF_DEFAULT_SLIDERS.get(st["topic"], {}))
+            st["prog"] = 0.0
+            st["anim"] = "play"
+            st["has_hole"] = False
+            st["note"] = ""
+            st["solution"] = {
+                "problem_statement": data.get("problem_statement", ""),
+                "step1_param": data.get("step1_param", ""),
+                "step2_deriv": data.get("step2_deriv", ""),
+                "step3_integrand": data.get("step3_integrand", ""),
+                "step4_answer": data.get("step4_answer", ""),
+            }
+            prefix = "📸 Скриншот разобран!" if image_b64 else "✨ Gemini построил:"
+            st["status"] = f"{prefix} {st['title']}"
+            return st, True, st["status"]
+        except Exception as e:
+            return cur, False, f"⚠️ Ошибка Gemini: {str(e)[:90]}"
+
+    class SurfaceCalculusStudio(anywidget.AnyWidget):
+        _esm = r"""
+        function loadPlotly() {
+          if (window.Plotly) return Promise.resolve(window.Plotly);
+          if (window._plotlyLoadingPromise) return window._plotlyLoadingPromise;
+          window._plotlyLoadingPromise = new Promise((resolve, reject) => {
+            const sc = document.createElement("script");
+            sc.src = "https://cdn.plot.ly/plotly-2.35.2.min.js";
+            sc.onload = () => resolve(window.Plotly);
+            sc.onerror = reject;
+            document.head.appendChild(sc);
+          });
+          return window._plotlyLoadingPromise;
+        }
+
+        function compileExpr(exprStr, fallback = 0) {
+          let s = String(exprStr ?? "0").trim();
+          if (!s) return () => fallback;
+          const mapUni = {
+            "⁰":"^0","¹":"^1","²":"^2","³":"^3","⁴":"^4","⁵":"^5","⁶":"^6","⁷":"^7","⁸":"^8","⁹":"^9",
+            "⁻":"-","⁺":"+","₀":"0","₁":"1","₂":"2","₃":"3","−":"-","–":"-","—":"-","×":"*","·":"*","÷":"/","π":"pi","θ":"t"
+          };
+          for (const [k, v] of Object.entries(mapUni)) s = s.split(k).join(v);
+          s = s.replace(/^[a-zA-Z0-9_]+\s*(\([^)]*\))?\s*=\s*/i, "");
+          s = s.replace(/np\./g, "").replace(/Math\./g, "");
+          s = s.replace(/\btheta\b/gi, "t").replace(/\br\b/g, "s");
+          s = s.replace(/\be\s*\^\s*\(([^)]+)\)/g, "exp($1)");
+          s = s.replace(/\be\s*\^\s*([+\-]?\d+(?:\.\d+)?\s*\*?\s*[sStTxXyYzZ]\d*)/g, "exp($1)");
+          s = s.replace(/\be\s*\^\s*([+\-]?[a-zA-Z0-9_]+)/g, "exp($1)");
+          s = s.replace(/(\d)\s*([a-zA-Z\(])/g, "$1*$2");
+          s = s.replace(/(\))\s*([a-zA-Z\d\(])/g, "$1*$2");
+          s = s.replace(/\b(s|t|x|y|z|pi)\s+(s|t|x|y|z|pi|exp|sin|cos|tan|sqrt|log|abs)\b/gi, "$1*$2");
+          s = s.replace(/\^/g, "**").replace(/\bln\b/gi, "log");
+          try {
+            const fn = new Function(
+              "s", "t", "x", "y", "z",
+              "const {sin,cos,tan,exp,sqrt,log,abs,atan2,asin,acos,pow,min,max,PI,E} = Math; const pi = PI, e = E; return (" + s + ");"
+            );
+            const test = fn(0.5, 0.5, 0.5, 0.5, 0.5);
+            if (typeof test === "number") return (sv, tv, xv, yv, zv) => {
+              const v = fn(sv, tv, xv, yv, zv);
+              return Number.isFinite(v) ? Math.max(-50, Math.min(50, v)) : fallback;
+            };
+          } catch (e) {}
+          return () => fallback;
+        }
+
+        const TOPICS = [
+          { id: "green", num: "1", title: "Теорема Грина", sub: "∮_C F·ds = ∬_D (Q_x − P_y) dA", badge: "🔄 Л.21 ГРИН" },
+          { id: "area", num: "2", title: "Площадь по краю", sub: "A = ½ ∮_C (x dy − y dx)", badge: "📐 Л.21 ПЛОЩАДЬ" },
+          { id: "conserv", num: "3", title: "Потенциал и «дырка»", sub: "rot F = 0 и ловушка в (0,0)", badge: "🕳️ Л.21 ПОТЕНЦИАЛ" },
+          { id: "surface", num: "4", title: "Поверхность Φ(s,t)", sub: "Коврик D → 3D поверхность S", badge: "🧻 Л.22 Φ(s,t)" },
+          { id: "tangent", num: "5", title: "Нормаль Φ_s × Φ_t", sub: "Касательная и регулярность", badge: "📍 Л.22 НОРМАЛЬ" },
+          { id: "scalar", num: "6", title: "Интеграл ∬_S f dA", sub: "Площадь и масса оболочки", badge: "🧩 Л.23 ∬ f dA" },
+          { id: "flux", num: "7", title: "Поток ∬_S F·dA", sub: "Сачок в 3D-потоке и ориентация", badge: "🪣 Л.23 FLUX" },
+          { id: "stokes", num: "8", title: "Теорема Стокса", sub: "∮_Bd(S) F·ds = ∬_S (∇×F)·dA", badge: "🧶 Л.24 СТОКС" },
+          { id: "polar", num: "9", title: "Полярная замена", sub: "dx dy = r dr dθ (якобиан r)", badge: "🎯 Л.25 ПОЛЯРНЫЕ" },
+          { id: "triple", num: "10", title: "Тройной ∭_W f dV", sub: "z-simple тело и 3D-лазер", badge: "🧊 Л.25 ТРОЙНОЙ" },
+        ];
+
+        export default {
+          render({ model, el }) {
+            let state = {};
+            let presets = [];
+            try { state = JSON.parse(model.get("state_json") || "{}"); } catch (e) {}
+            try { presets = JSON.parse(model.get("presets_json") || "[]"); } catch (e) {}
+            const presetMap = {};
+            presets.forEach(p => { presetMap[p.preset_id] = p; });
+
+            let animRaf = null;
+            let lastTs = 0;
+            let isUpdating = false;
+            let snapB64 = "";
+            let snapMime = "image/png";
+            let currentEye = { x: -1.45, y: -1.45, z: 1.12 };
+
+            el.innerHTML = `
+              <style>
+                .sc-wrap {
+                  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                  color: #0f172a; background: #fff; border: 1px solid #cbd5e1; border-radius: 14px;
+                  padding: 12px 16px; box-shadow: 0 8px 28px rgba(15,23,42,0.06);
+                }
+                .sc-top {
+                  display:flex; align-items:center; justify-content:space-between; gap:10px;
+                  flex-wrap:wrap; padding-bottom:9px; border-bottom:1px solid #e2e8f0;
+                }
+                .sc-badge {
+                  background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+                  color:#fff; font-size:11px; font-weight:800; padding:4px 10px; border-radius:999px;
+                }
+                .sc-tabs {
+                  display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-top:9px;
+                }
+                @media (max-width: 1100px) { .sc-tabs { grid-template-columns:repeat(2, 1fr); } }
+                .sc-tab {
+                  cursor:pointer; border:1.5px solid #cbd5e1; background:#f8fafc; border-radius:9px;
+                  padding:6px 9px; transition:all 0.14s ease;
+                }
+                .sc-tab:hover { background:#f1f5f9; border-color:#94a3b8; }
+                .sc-tab.active {
+                  background:#eef2ff; border-color:#4f46e5; box-shadow:0 2px 8px rgba(79,70,229,0.15);
+                }
+                .sc-tab-t { font-size:12px; font-weight:800; color:#0f172a; display:flex; justify-content:space-between; }
+                .sc-tab-s { font-size:10.5px; color:#475569; font-family:'JetBrains Mono',monospace; margin-top:2px; }
+                .sc-bar {
+                  display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:9px;
+                  background:linear-gradient(90deg,#f8fafc 0%,#eef2ff 100%); border:1px solid #cbd5e1;
+                  border-radius:10px; padding:7px 10px;
+                }
+                .sc-btn {
+                  cursor:pointer; border-radius:8px; border:1px solid #cbd5e1; background:#fff;
+                  color:#1e293b; font-size:12px; font-weight:700; padding:5px 11px;
+                }
+                .sc-btn:hover { background:#f1f5f9; }
+                .sc-btn-pri { background:#4f46e5; color:#fff; border-color:#4338ca; }
+                .sc-btn-ai { background:#0f766e; color:#fff; border-color:#115e59; }
+                .sc-btn-snap { background:linear-gradient(135deg,#7c3aed 0%,#db2777 100%); color:#fff; border:none; }
+                .sc-inp {
+                  padding:5px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px;
+                  font-family:'JetBrains Mono',Consolas,monospace; color:#0f172a; background:#fff;
+                }
+                .sc-grid {
+                  display:grid; grid-template-columns:1.2fr 1.5fr 1.5fr; gap:9px; margin-top:9px;
+                  background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:9px 11px;
+                }
+                @media (max-width: 1100px) { .sc-grid { grid-template-columns:1fr; } }
+                .sc-lbl { font-size:11px; font-weight:700; color:#334155; margin-bottom:4px; display:flex; justify-content:space-between; }
+                .sc-row3 { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+                .sc-row4 { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+                .sc-box {
+                  display:flex; align-items:center; background:#fff; border:1px solid #cbd5e1;
+                  border-radius:6px; padding:2px 6px;
+                }
+                .sc-box span { font-size:11px; font-weight:700; color:#4f46e5; margin-right:4px; white-space:nowrap; }
+                .sc-box input {
+                  border:none; outline:none; width:100%; font-family:'JetBrains Mono',monospace;
+                  font-size:11.5px; font-weight:600; color:#0f172a;
+                }
+                .sc-sliders {
+                  display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:9px;
+                }
+                @media (max-width: 1000px) { .sc-sliders { grid-template-columns:repeat(2,1fr); } }
+                .sc-sl-card {
+                  background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:6px 10px;
+                }
+                .sc-sl-head { display:flex; justify-content:space-between; align-items:center; font-size:11.5px; margin-bottom:3px; }
+                .sc-pill {
+                  font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:700;
+                  background:#e2e8f0; padding:1px 6px; border-radius:5px;
+                }
+                .sc-banner {
+                  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+                  background:#f8fafc; border-left:4px solid #4f46e5; border-radius:6px; padding:7px 12px; margin-top:8px;
+                }
+                .sc-metrics {
+                  background:#0f172a; color:#f8fafc; font-family:'JetBrains Mono',monospace;
+                  font-size:12px; font-weight:700; padding:5px 11px; border-radius:8px; display:flex; gap:10px; flex-wrap:wrap;
+                }
+                .sc-cards {
+                  display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px;
+                }
+                @media (max-width: 1050px) { .sc-cards { grid-template-columns:repeat(2,1fr); } }
+                .sc-card {
+                  background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;
+                  font-size:11.5px; line-height:1.45;
+                }
+                .sc-card b { display:block; color:#312e81; font-size:11px; text-transform:uppercase; margin-bottom:2px; }
+                .sc-card code {
+                  font-family:'JetBrains Mono',monospace; font-weight:700; background:#e2e8f0;
+                  padding:1px 4px; border-radius:4px;
+                }
+                .sc-snap-drawer {
+                  display:none; margin-top:8px; background:linear-gradient(135deg,#faf5ff 0%,#fdf2f8 100%);
+                  border:2px dashed #a855f7; border-radius:11px; padding:10px 14px;
+                }
+                .sc-snap-drawer.open { display:block; }
+                .sc-sol {
+                  display:none; margin-top:8px; background:#f0fdf4; border:1.5px solid #86efac;
+                  border-radius:11px; padding:9px 13px;
+                }
+                .sc-sol.open { display:block; }
+              </style>
+
+              <div class="sc-wrap">
+                <div class="sc-top">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span id="sc-badge" class="sc-badge">🔄 Л.21 ГРИН</span>
+                    <span id="sc-header" style="font-size:15px;font-weight:800;">Лекции 21–25: Теорема Грина, Поверхности Φ(s,t), Поток, Теорема Стокса, Полярные и Тройные интегралы</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span style="font-size:11.5px;color:#64748b;font-weight:600;">🔑 Gemini API:</span>
+                    <input id="sc-apikey" type="password" class="sc-inp" style="width:160px;" placeholder="Ключ для скриншотов" />
+                  </div>
+                </div>
+
+                <!-- 10 ВКЛАДОК ТЕМ (ЛЕКЦИИ 21-25) -->
+                <div id="sc-tabs" class="sc-tabs"></div>
+
+                <!-- ПАНЕЛЬ БЫСТРЫХ ДЕЙСТВИЙ -->
+                <div class="sc-bar">
+                  <button id="sc-play-btn" class="sc-btn sc-btn-pri">🎬 Анимация построения (Play)</button>
+                  <button id="sc-flip-btn" class="sc-btn" title="Сменить ориентацию нормали / обхода границы на противоположную">🔄 Сменить ориентацию (±n)</button>
+                  <button id="sc-snap-btn" class="sc-btn sc-btn-snap">📸 Скриншот задачи (Ctrl+V)</button>
+                  <input id="sc-cmd-inp" type="text" class="sc-inp" style="flex:1;min-width:220px;font-weight:700;"
+                    placeholder="Опишите задачу или назовите тему (напр. 'поток через сферу', 'тетраэдр', 'Стокс')..." />
+                  <button id="sc-cmd-run" class="sc-btn sc-btn-pri">⚡ Построить</button>
+                  <button id="sc-cmd-ai" class="sc-btn sc-btn-ai">🤖 Решить с AI</button>
+                </div>
+
+                <!-- ДРОПЗОНА СКРИНШОТА -->
+                <div id="sc-snap-drawer" class="sc-snap-drawer">
+                  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+                    <div id="sc-dropzone" style="width:210px;height:110px;background:#fff;border:1px solid #d8b4fe;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;">
+                      <span id="sc-snap-ph" style="font-size:11px;color:#7e22ce;font-weight:700;text-align:center;padding:6px;">📋 Нажмите <b>Ctrl+V</b> или кликните для выбора фото задачи</span>
+                      <img id="sc-snap-img" style="display:none;max-width:100%;max-height:100%;object-fit:contain;" />
+                    </div>
+                    <input id="sc-snap-file" type="file" accept="image/*" style="display:none;" />
+                    <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:6px;">
+                      <div style="font-size:12.5px;font-weight:800;color:#581c87;">📸 Разбор скриншота задачи по Лекциям 21–25 (Грин, Поверхности, Flux, Стокс, Полярные, Тройные)</div>
+                      <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                        <input id="sc-snap-note" type="text" class="sc-inp" style="flex:1;" placeholder="Комментарий к скриншоту (необязательно)..." />
+                        <button id="sc-snap-solve" class="sc-btn sc-btn-snap">🚀 Распознать и построить</button>
+                        <button id="sc-snap-close" class="sc-btn">Скрыть</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- РАЗБОР ЗАДАЧИ ОТ GEMINI -->
+                <div id="sc-sol" class="sc-sol">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div id="sc-sol-title" style="font-size:12.5px;font-weight:800;color:#14532d;"></div>
+                    <button id="sc-sol-close" class="sc-btn" style="padding:2px 8px;font-size:11px;">✕</button>
+                  </div>
+                  <div class="sc-cards" style="margin-top:6px;">
+                    <div class="sc-card"><b>Шаг 1. Параметризация</b><span id="sc-sol-1"></span></div>
+                    <div class="sc-card"><b>Шаг 2. Нормаль / Якобиан / Ротор</b><span id="sc-sol-2"></span></div>
+                    <div class="sc-card"><b>Шаг 3. Подынтегральная функция</b><span id="sc-sol-3"></span></div>
+                    <div class="sc-card"><b>Шаг 4. Ответ</b><span id="sc-sol-4"></span></div>
+                  </div>
+                </div>
+
+                <!-- ПОЛЯ ВВОДА ПАРАМЕТРИЗАЦИИ, ПОЛЯ И ПРЕДЕЛОВ -->
+                <div class="sc-grid">
+                  <div>
+                    <div class="sc-lbl"><span>📚 Готовые примеры (Лекции 21–25):</span><span style="color:#4f46e5;">21 пресет</span></div>
+                    <select id="sc-preset" class="sc-inp" style="width:100%;font-family:inherit;font-weight:600;"></select>
+                    <div class="sc-lbl" style="margin-top:6px;"><span>📏 Диапазоны параметров <b>s ∈ [s₀, s₁]</b> и <b>t ∈ [t₀, t₁]</b>:</span></div>
+                    <div class="sc-row4">
+                      <div class="sc-box"><span>s₀=</span><input id="sc-s0" type="number" step="0.2" value="0" /></div>
+                      <div class="sc-box"><span>s₁=</span><input id="sc-s1" type="number" step="0.2" value="3.14" /></div>
+                      <div class="sc-box"><span>t₀=</span><input id="sc-t0" type="number" step="0.2" value="0" /></div>
+                      <div class="sc-box"><span>t₁=</span><input id="sc-t1" type="number" step="0.2" value="6.28" /></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="sc-lbl"><span>🗺️ Кривая / Поверхность <b>Φ(s,t) = [X, Y, Z]</b>:</span><span style="color:#0d9488;">от s, t (или r, θ)</span></div>
+                    <div class="sc-row3">
+                      <div class="sc-box"><span>X=</span><input id="sc-X" type="text" value="2*cos(t)" /></div>
+                      <div class="sc-box"><span>Y=</span><input id="sc-Y" type="text" value="1.2*sin(t)" /></div>
+                      <div class="sc-box"><span>Z=</span><input id="sc-Z" type="text" value="0" /></div>
+                    </div>
+                    <div class="sc-lbl" style="margin-top:6px;"><span>🧊 Для тройных <b>z-simple</b>: тень <b>y ∈ [y₁(x), y₂(x)]</b>, пол/потолок <b>z ∈ [Z₁, Z₂]</b>:</span></div>
+                    <div class="sc-row4">
+                      <div class="sc-box"><span>y₁=</span><input id="sc-gy1" type="text" value="0" /></div>
+                      <div class="sc-box"><span>y₂=</span><input id="sc-gy2" type="text" value="1-x" /></div>
+                      <div class="sc-box"><span>Z₁=</span><input id="sc-Z1" type="text" value="0" /></div>
+                      <div class="sc-box"><span>Z₂=</span><input id="sc-Z2" type="text" value="1-x-y" /></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="sc-lbl"><span>🧭 Поле <b>F = [P, Q, R]</b> и плотность <b>f(x,y,z)</b>:</span></div>
+                    <div class="sc-row3">
+                      <div class="sc-box"><span>P=</span><input id="sc-P" type="text" value="-y" /></div>
+                      <div class="sc-box"><span>Q=</span><input id="sc-Q" type="text" value="x" /></div>
+                      <div class="sc-box"><span>R=</span><input id="sc-R" type="text" value="0" /></div>
+                    </div>
+                    <div style="margin-top:6px;display:flex;gap:6px;align-items:center;">
+                      <div class="sc-box" style="flex:1;"><span style="color:#7c3aed;">f(x,y,z)=</span><input id="sc-f" type="text" value="1" /></div>
+                      <button id="sc-apply-btn" class="sc-btn sc-btn-pri" style="padding:5px 10px;">Обновить формулы</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4 ДИНАМИЧЕСКИХ ПОЛЗУНКА -->
+                <div class="sc-sliders">
+                  <div class="sc-sl-card" style="background:#eef2ff;border-color:#a5b4fc;">
+                    <div class="sc-sl-head"><span id="sc-lbl-prog">🎬 Построение / Деформация:</span><span id="sc-val-prog" class="sc-pill">1.00</span></div>
+                    <input id="sc-sl-prog" type="range" min="0.05" max="1.0" step="0.01" value="1.0" style="width:100%;accent-color:#4f46e5;" />
+                  </div>
+                  <div class="sc-sl-card">
+                    <div class="sc-sl-head"><span id="sc-lbl-p1">⚙️ Параметр 1:</span><span id="sc-val-p1" class="sc-pill">8</span></div>
+                    <input id="sc-sl-p1" type="range" min="0" max="1" step="0.01" value="0.5" style="width:100%;accent-color:#0d9488;" />
+                  </div>
+                  <div class="sc-sl-card">
+                    <div class="sc-sl-head"><span id="sc-lbl-p2">⚙️ Параметр 2:</span><span id="sc-val-p2" class="sc-pill">0.50</span></div>
+                    <input id="sc-sl-p2" type="range" min="0" max="1" step="0.01" value="0.5" style="width:100%;accent-color:#2563eb;" />
+                  </div>
+                  <div class="sc-sl-card">
+                    <div class="sc-sl-head"><span id="sc-lbl-p3">⚙️ Параметр 3:</span><span id="sc-val-p3" class="sc-pill">0.50</span></div>
+                    <input id="sc-sl-p3" type="range" min="0" max="1" step="0.01" value="0.5" style="width:100%;accent-color:#7c3aed;" />
+                  </div>
+                </div>
+
+                <!-- БАННЕР СТАТУСА И ЖИВЫХ ИНТЕГРАЛОВ -->
+                <div class="sc-banner">
+                  <div>
+                    <div id="sc-title" style="font-weight:800;font-size:13.5px;color:#0f172a;"></div>
+                    <div id="sc-status" style="font-size:11.5px;color:#4338ca;font-weight:600;margin-top:1px;"></div>
+                  </div>
+                  <div id="sc-metrics" class="sc-metrics"></div>
+                </div>
+
+                <!-- ХОЛСТ PLOTLY 3D + 2D -->
+                <div style="width:100%;height:610px;margin-top:8px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff;">
+                  <div id="sc-plot" style="width:100%;height:100%;"></div>
+                </div>
+
+                <!-- 4 ОБРАЗОВАТЕЛЬНЫЕ КАРТОЧКИ ВНИЗУ -->
+                <div id="sc-cards" class="sc-cards"></div>
+              </div>
+            `;
+
+            const dom = {
+              badge: el.querySelector("#sc-badge"),
+              header: el.querySelector("#sc-header"),
+              apiKey: el.querySelector("#sc-apikey"),
+              tabs: el.querySelector("#sc-tabs"),
+              playBtn: el.querySelector("#sc-play-btn"),
+              flipBtn: el.querySelector("#sc-flip-btn"),
+              snapBtn: el.querySelector("#sc-snap-btn"),
+              cmdInp: el.querySelector("#sc-cmd-inp"),
+              cmdRun: el.querySelector("#sc-cmd-run"),
+              cmdAi: el.querySelector("#sc-cmd-ai"),
+              snapDrawer: el.querySelector("#sc-snap-drawer"),
+              dropzone: el.querySelector("#sc-dropzone"),
+              snapPh: el.querySelector("#sc-snap-ph"),
+              snapImg: el.querySelector("#sc-snap-img"),
+              snapFile: el.querySelector("#sc-snap-file"),
+              snapNote: el.querySelector("#sc-snap-note"),
+              snapSolve: el.querySelector("#sc-snap-solve"),
+              snapClose: el.querySelector("#sc-snap-close"),
+              sol: el.querySelector("#sc-sol"),
+              solTitle: el.querySelector("#sc-sol-title"),
+              solClose: el.querySelector("#sc-sol-close"),
+              sol1: el.querySelector("#sc-sol-1"),
+              sol2: el.querySelector("#sc-sol-2"),
+              sol3: el.querySelector("#sc-sol-3"),
+              sol4: el.querySelector("#sc-sol-4"),
+              preset: el.querySelector("#sc-preset"),
+              s0: el.querySelector("#sc-s0"), s1: el.querySelector("#sc-s1"),
+              t0: el.querySelector("#sc-t0"), t1: el.querySelector("#sc-t1"),
+              X: el.querySelector("#sc-X"), Y: el.querySelector("#sc-Y"), Z: el.querySelector("#sc-Z"),
+              gy1: el.querySelector("#sc-gy1"), gy2: el.querySelector("#sc-gy2"),
+              Z1: el.querySelector("#sc-Z1"), Z2: el.querySelector("#sc-Z2"),
+              P: el.querySelector("#sc-P"), Q: el.querySelector("#sc-Q"), R: el.querySelector("#sc-R"),
+              f: el.querySelector("#sc-f"),
+              applyBtn: el.querySelector("#sc-apply-btn"),
+              slProg: el.querySelector("#sc-sl-prog"), lblProg: el.querySelector("#sc-lbl-prog"), valProg: el.querySelector("#sc-val-prog"),
+              slP1: el.querySelector("#sc-sl-p1"), lblP1: el.querySelector("#sc-lbl-p1"), valP1: el.querySelector("#sc-val-p1"),
+              slP2: el.querySelector("#sc-sl-p2"), lblP2: el.querySelector("#sc-lbl-p2"), valP2: el.querySelector("#sc-val-p2"),
+              slP3: el.querySelector("#sc-sl-p3"), lblP3: el.querySelector("#sc-lbl-p3"), valP3: el.querySelector("#sc-val-p3"),
+              title: el.querySelector("#sc-title"),
+              status: el.querySelector("#sc-status"),
+              metrics: el.querySelector("#sc-metrics"),
+              plot: el.querySelector("#sc-plot"),
+              cards: el.querySelector("#sc-cards"),
+            };
+
+            // Рендерим 10 вкладок тем
+            dom.tabs.innerHTML = TOPICS.map(t => `
+              <div class="sc-tab" data-topic="${t.id}">
+                <div class="sc-tab-t"><span>${t.num}. ${t.title}</span></div>
+                <div class="sc-tab-s">${t.sub}</div>
+              </div>
+            `).join("");
+            const tabEls = Array.from(dom.tabs.querySelectorAll(".sc-tab"));
+
+            // Заполняем селект пресетов
+            dom.preset.innerHTML = presets.map(p => `<option value="${p.preset_id}">${p.title}</option>`).join("");
+
+            function configureSlidersForTopic(topic) {
+              dom.lblProg.innerHTML = topic === "surface"
+                ? "🧻 Натяжение коврика D → 3D:"
+                : "🎬 Прогресс построения:";
+              if (topic === "green" || topic === "area") {
+                dom.lblP1.innerHTML = "🔲 Плиток сетки N:";
+                dom.slP1.min = 4; dom.slP1.max = 16; dom.slP1.step = 1;
+                dom.lblP2.innerHTML = "⏱️ Точка обхода на C:";
+                dom.slP2.min = 0; dom.slP2.max = 1; dom.slP2.step = 0.01;
+                dom.lblP3.innerHTML = "📐 Масштаб стрелок:";
+                dom.slP3.min = 0.3; dom.slP3.max = 1.8; dom.slP3.step = 0.05;
+              } else if (topic === "conserv") {
+                dom.lblP1.innerHTML = "⭕ Радиус пробного контура:";
+                dom.slP1.min = 0.3; dom.slP1.max = 1.8; dom.slP1.step = 0.05;
+                dom.lblP2.innerHTML = "📍 Центр петли cx (сдвинь с 0!):";
+                dom.slP2.min = -1.8; dom.slP2.max = 1.8; dom.slP2.step = 0.05;
+                dom.lblP3.innerHTML = "📍 Центр петли cy:";
+                dom.slP3.min = -1.8; dom.slP3.max = 1.8; dom.slP3.step = 0.05;
+              } else if (topic === "tangent") {
+                dom.lblP1.innerHTML = "📍 Доля параметра s* (к полюсу → 0):";
+                dom.slP1.min = 0.0; dom.slP1.max = 1.0; dom.slP1.step = 0.01;
+                dom.lblP2.innerHTML = "📍 Доля параметра t*:";
+                dom.slP2.min = 0.0; dom.slP2.max = 1.0; dom.slP2.step = 0.01;
+                dom.lblP3.innerHTML = "📐 Размер клетки Δs×Δt:";
+                dom.slP3.min = 0.15; dom.slP3.max = 0.8; dom.slP3.step = 0.05;
+              } else if (topic === "polar") {
+                dom.lblP1.innerHTML = "🎯 Колец разбиения N:";
+                dom.slP1.min = 6; dom.slP1.max = 24; dom.slP1.step = 1;
+                dom.lblP2.innerHTML = "⚖️ Учитывать якобиан r (1=да, 0=забыли r):";
+                dom.slP2.min = 0; dom.slP2.max = 1; dom.slP2.step = 1;
+                dom.lblP3.innerHTML = "📍 Выбранный луч θ*:";
+                dom.slP3.min = 0; dom.slP3.max = 1; dom.slP3.step = 0.02;
+              } else if (topic === "triple") {
+                dom.lblP1.innerHTML = "🔦 Луч лазера x* (в тени D):";
+                dom.slP1.min = 0.02; dom.slP1.max = 0.98; dom.slP1.step = 0.02;
+                dom.lblP2.innerHTML = "🔦 Луч лазера y* (в тени D):";
+                dom.slP2.min = 0.02; dom.slP2.max = 0.98; dom.slP2.step = 0.02;
+                dom.lblP3.innerHTML = "🧊 Столбиков сетки N:";
+                dom.slP3.min = 8; dom.slP3.max = 30; dom.slP3.step = 2;
+              } else {
+                dom.lblP1.innerHTML = "🔲 Разбиение сетки N:";
+                dom.slP1.min = 8; dom.slP1.max = 28; dom.slP1.step = 2;
+                dom.lblP2.innerHTML = "📍 Точка s* на поверхности:";
+                dom.slP2.min = 0; dom.slP2.max = 1; dom.slP2.step = 0.02;
+                dom.lblP3.innerHTML = "📍 Точка t* на поверхности:";
+                dom.slP3.min = 0; dom.slP3.max = 1; dom.slP3.step = 0.02;
+              }
+            }
+
+            function syncUI() {
+              const topic = state.topic || "green";
+              const meta = TOPICS.find(t => t.id === topic) || TOPICS[0];
+              dom.badge.textContent = meta.badge;
+              tabEls.forEach(elTab => elTab.classList.toggle("active", elTab.dataset.topic === topic));
+
+              if (state.preset_id && dom.preset.value !== state.preset_id) {
+                dom.preset.value = state.preset_id;
+              }
+              dom.X.value = state.X ?? "t";
+              dom.Y.value = state.Y ?? "t";
+              dom.Z.value = state.Z ?? "0";
+              dom.P.value = state.P ?? "0";
+              dom.Q.value = state.Q ?? "0";
+              dom.R.value = state.R ?? "0";
+              dom.f.value = state.f ?? "1";
+              dom.gy1.value = state.gy1 ?? "0";
+              dom.gy2.value = state.gy2 ?? "1";
+              dom.Z1.value = state.Z1 ?? "0";
+              dom.Z2.value = state.Z2 ?? "1";
+              dom.s0.value = Number(state.s0 ?? 0).toFixed(2);
+              dom.s1.value = Number(state.s1 ?? 1).toFixed(2);
+              dom.t0.value = Number(state.t0 ?? 0).toFixed(2);
+              dom.t1.value = Number(state.t1 ?? 1).toFixed(2);
+
+              configureSlidersForTopic(topic);
+              dom.slProg.value = Number(state.prog ?? 1);
+              dom.valProg.textContent = Number(state.prog ?? 1).toFixed(2);
+              dom.slP1.value = Number(state.p1 ?? 8);
+              dom.valP1.textContent = Number(state.p1 ?? 8).toFixed(2).replace(/\.00$/, "");
+              dom.slP2.value = Number(state.p2 ?? 0.5);
+              dom.valP2.textContent = Number(state.p2 ?? 0.5).toFixed(2);
+              dom.slP3.value = Number(state.p3 ?? 0.5);
+              dom.valP3.textContent = Number(state.p3 ?? 0.5).toFixed(2);
+
+              dom.title.textContent = state.title || meta.title;
+              dom.status.textContent = state.status || meta.sub;
+              dom.playBtn.textContent = state.anim === "play" ? "⏸ Пауза анимации" : "🎬 Анимация построения (Play)";
+
+              if (state.solution && state.solution.problem_statement) {
+                dom.sol.classList.add("open");
+                dom.solTitle.textContent = "📘 Условие: " + state.solution.problem_statement;
+                dom.sol1.textContent = state.solution.step1_param || "";
+                dom.sol2.textContent = state.solution.step2_deriv || "";
+                dom.sol3.textContent = state.solution.step3_integrand || "";
+                dom.sol4.textContent = state.solution.step4_answer || "";
+              } else {
+                dom.sol.classList.remove("open");
+              }
+              updateAnimLoop();
+            }
+
+            function updateAnimLoop() {
+              if (state.anim !== "play") {
+                if (animRaf) { cancelAnimationFrame(animRaf); animRaf = null; }
+                return;
+              }
+              if (animRaf) return;
+              lastTs = performance.now();
+              function step(now) {
+                if (state.anim !== "play") { animRaf = null; return; }
+                const dt = Math.min(0.05, (now - lastTs) / 1000);
+                lastTs = now;
+                let next = Number(state.prog ?? 0.1) + dt * 0.28;
+                if (next > 1.0) next = 0.08;
+                state.prog = next;
+                dom.slProg.value = next;
+                dom.valProg.textContent = next.toFixed(2);
+                renderScene();
+                animRaf = requestAnimationFrame(step);
+              }
+              animRaf = requestAnimationFrame(step);
+            }
+
+            // События вкладок и пресетов
+            tabEls.forEach(tab => {
+              tab.addEventListener("click", () => {
+                const topic = tab.dataset.topic;
+                const first = presets.find(p => p.topic === topic);
+                if (first) {
+                  state = JSON.parse(JSON.stringify(first));
+                  syncUI();
+                  renderScene();
+                }
+              });
+            });
+
+            dom.preset.addEventListener("change", () => {
+              const p = presetMap[dom.preset.value];
+              if (p) {
+                state = JSON.parse(JSON.stringify(p));
+                syncUI();
+                renderScene();
+              }
+            });
+
+            dom.playBtn.addEventListener("click", () => {
+              if (state.anim === "play") {
+                state.anim = "none";
+              } else {
+                if (Number(state.prog ?? 1) >= 0.96) state.prog = 0.06;
+                state.anim = "play";
+              }
+              syncUI();
+            });
+
+            dom.flipBtn.addEventListener("click", () => {
+              state.flip = !state.flip;
+              state.status = state.flip
+                ? "🔄 Ориентация перевёрнута (−n / по часовой стрелке): знак потока и циркуляции сменился на противоположный!"
+                : "🔄 Стандартная положительная ориентация (+n / против часовой стрелки)";
+              syncUI();
+              renderScene();
+            });
+
+            function readInputsToState() {
+              if (isUpdating) return;
+              state.X = dom.X.value.trim() || "0";
+              state.Y = dom.Y.value.trim() || "0";
+              state.Z = dom.Z.value.trim() || "0";
+              state.P = dom.P.value.trim() || "0";
+              state.Q = dom.Q.value.trim() || "0";
+              state.R = dom.R.value.trim() || "0";
+              state.f = dom.f.value.trim() || "1";
+              state.gy1 = dom.gy1.value.trim() || "0";
+              state.gy2 = dom.gy2.value.trim() || "1";
+              state.Z1 = dom.Z1.value.trim() || "0";
+              state.Z2 = dom.Z2.value.trim() || "1";
+              state.s0 = parseFloat(dom.s0.value) || 0;
+              state.s1 = parseFloat(dom.s1.value) || 1;
+              state.t0 = parseFloat(dom.t0.value) || 0;
+              state.t1 = parseFloat(dom.t1.value) || 1;
+              renderScene();
+            }
+            dom.applyBtn.addEventListener("click", readInputsToState);
+            [dom.X, dom.Y, dom.Z, dom.P, dom.Q, dom.R, dom.f, dom.gy1, dom.gy2, dom.Z1, dom.Z2, dom.s0, dom.s1, dom.t0, dom.t1].forEach(inp => {
+              inp.addEventListener("change", readInputsToState);
+            });
+
+            [
+              [dom.slProg, "prog", dom.valProg],
+              [dom.slP1, "p1", dom.valP1],
+              [dom.slP2, "p2", dom.valP2],
+              [dom.slP3, "p3", dom.valP3],
+            ].forEach(([sl, key, pill]) => {
+              sl.addEventListener("input", () => {
+                state[key] = parseFloat(sl.value);
+                pill.textContent = Number(state[key]).toFixed(2).replace(/\.00$/, "");
+                renderScene();
+              });
+            });
+
+            // Скриншоты и команды к Python / Gemini
+            function sendRequest(cmd, useAi = false, imgB64 = "", imgMime = "image/png") {
+              const seq = (model.get("cmd_seq") || 0) + 1;
+              model.set("api_key", dom.apiKey.value.trim());
+              model.set("cmd_request", {
+                seq, command: cmd, use_ai: useAi,
+                image_b64: imgB64, image_mime: imgMime,
+                current_state: state,
+              });
+              model.set("cmd_seq", seq);
+              model.save_changes();
+            }
+
+            dom.cmdRun.addEventListener("click", () => {
+              const txt = dom.cmdInp.value.trim();
+              if (txt) sendRequest(txt, false);
+            });
+            dom.cmdAi.addEventListener("click", () => {
+              const txt = dom.cmdInp.value.trim() || "разбери задачу по теореме Стокса или Грина";
+              dom.status.textContent = "🤖 Gemini 2.5 Flash строит модель и пошаговое решение...";
+              sendRequest(txt, true);
+            });
+            dom.snapBtn.addEventListener("click", () => dom.snapDrawer.classList.toggle("open"));
+            dom.snapClose.addEventListener("click", () => dom.snapDrawer.classList.remove("open"));
+            dom.solClose.addEventListener("click", () => dom.sol.classList.remove("open"));
+            dom.dropzone.addEventListener("click", () => dom.snapFile.click());
+            dom.snapFile.addEventListener("change", () => {
+              const file = dom.snapFile.files && dom.snapFile.files[0];
+              if (!file) return;
+              const r = new FileReader();
+              r.onload = ev => {
+                snapB64 = String(ev.target.result || "");
+                snapMime = file.type || "image/png";
+                dom.snapImg.src = snapB64;
+                dom.snapImg.style.display = "block";
+                dom.snapPh.style.display = "none";
+              };
+              r.readAsDataURL(file);
+            });
+            dom.snapSolve.addEventListener("click", () => {
+              if (!snapB64) {
+                dom.status.textContent = "⚠️ Сначала выберите или вставьте скриншот задачи";
+                return;
+              }
+              dom.status.textContent = "🤖 Gemini Vision читает скриншот задачи...";
+              sendRequest(dom.snapNote.value.trim(), true, snapB64, snapMime);
+            });
+
+            model.on("change:state_json", () => {
+              try {
+                isUpdating = true;
+                state = JSON.parse(model.get("state_json") || "{}");
+                syncUI();
+                renderScene();
+                isUpdating = false;
+              } catch (e) {}
+            });
+
+            // =========================================================================
+            // ГЛАВНЫЙ ВЫЧИСЛИТЕЛЬНЫЙ И ГРАФИЧЕСКИЙ ДВИЖОК (ВСЕ 10 ТЕМ ЛЕКЦИЙ 21–25)
+            // =========================================================================
+            function renderScene() {
+              loadPlotly().then(Plotly => {
+                const topic = state.topic || "green";
+                const sgn = state.flip ? -1 : 1;
+                const prog = Math.max(0.05, Math.min(1.0, Number(state.prog ?? 1.0)));
+
+                const fnX = compileExpr(state.X, 0);
+                const fnY = compileExpr(state.Y, 0);
+                const fnZ = compileExpr(state.Z, 0);
+                const fnP = compileExpr(state.P, 0);
+                const fnQ = compileExpr(state.Q, 0);
+                const fnR = compileExpr(state.R, 0);
+                const fnF = compileExpr(state.f, 1);
+                const fnGy1 = compileExpr(state.gy1, 0);
+                const fnGy2 = compileExpr(state.gy2, 1);
+                const fnZ1 = compileExpr(state.Z1, 0);
+                const fnZ2 = compileExpr(state.Z2, 1);
+
+                const s0 = Number(state.s0 ?? 0);
+                const s1 = Number(state.s1 ?? 1);
+                const t0 = Number(state.t0 ?? 0);
+                const t1 = Number(state.t1 ?? 6.2832);
+
+                // Численный ротор 3D: curl F = (R_y - Q_z, P_z - R_x, Q_x - P_y)
+                function evalCurl(x, y, z) {
+                  const h = 1e-3;
+                  const Qx = (fnQ(0, 0, x + h, y, z) - fnQ(0, 0, x - h, y, z)) / (2 * h);
+                  const Py = (fnP(0, 0, x, y + h, z) - fnP(0, 0, x, y - h, z)) / (2 * h);
+                  const Ry = (fnR(0, 0, x, y + h, z) - fnR(0, 0, x, y - h, z)) / (2 * h);
+                  const Qz = (fnQ(0, 0, x, y, z + h) - fnQ(0, 0, x, y, z - h)) / (2 * h);
+                  const Pz = (fnP(0, 0, x, y, z + h) - fnP(0, 0, x, y, z - h)) / (2 * h);
+                  const Rx = (fnR(0, 0, x + h, y, z) - fnR(0, 0, x - h, y, z)) / (2 * h);
+                  return [Ry - Qz, Pz - Rx, Qx - Py];
+                }
+
+                const traces = [];
+                let title3D = "";
+                let title2D = "";
+                let x2Title = "x";
+                let y2Title = "y";
+
+                // =====================================================================
+                // ТЕМА 1 и 2: ТЕОРЕМА ГРИНА И ПЛОЩАДЬ ФИГУРЫ ЧЕРЕЗ ОБХОД ГРАНИЦЫ
+                // =====================================================================
+                if (topic === "green" || topic === "area") {
+                  const M = 140;
+                  const tEnd = t0 + prog * (t1 - t0);
+                  const cX = [], cY = [], cZ = [], actX = [], actY = [], actZ = [];
+                  let lineIntFull = 0, lineIntProg = 0;
+                  let maxR = 2.2;
+
+                  for (let i = 0; i <= M; i++) {
+                    const ti = t0 + ((t1 - t0) * i) / M;
+                    const xi = fnX(0, ti, 0, 0, 0);
+                    const yi = fnY(0, ti, xi, 0, 0);
+                    cX.push(xi); cY.push(yi); cZ.push(0);
+                    maxR = Math.max(maxR, Math.abs(xi) * 1.15, Math.abs(yi) * 1.15);
+                    if (ti <= tEnd + 1e-6) {
+                      actX.push(xi); actY.push(yi); actZ.push(0);
+                    }
+                    if (i > 0) {
+                      const xm = 0.5 * (cX[i] + cX[i - 1]);
+                      const ym = 0.5 * (cY[i] + cY[i - 1]);
+                      const dx = (cX[i] - cX[i - 1]) * sgn;
+                      const dy = (cY[i] - cY[i - 1]) * sgn;
+                      const dW = topic === "area"
+                        ? 0.5 * (xm * dy - ym * dx)
+                        : fnP(0, ti, xm, ym, 0) * dx + fnQ(0, ti, xm, ym, 0) * dy;
+                      lineIntFull += dW;
+                      if (ti <= tEnd + 1e-6) lineIntProg += dW;
+                    }
+                  }
+
+                  // Проверка попадания точки (x,y) внутрь контура C (алгоритм луча)
+                  function insidePoly(px, py) {
+                    let ins = false;
+                    for (let i = 0, j = cX.length - 1; i < cX.length; j = i++) {
+                      const xi = cX[i], yi = cY[i], xj = cX[j], yj = cY[j];
+                      if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi)) {
+                        ins = !ins;
+                      }
+                    }
+                    return ins;
+                  }
+
+                  // Сетка микро-плиток внутри D и двойной интеграл от ротора Q_x - P_y
+                  const N = Math.max(5, Math.round(Number(state.p1 ?? 8)));
+                  const step = (2 * maxR * 0.88) / N;
+                  let dblIntFull = 0;
+                  const tileX = [], tileY = [], tileCurl = [];
+                  const gearX = [], gearY = [];
+                  const bar3X = [], bar3Y = [], bar3Z = [];
+
+                  for (let i = 0; i < N; i++) {
+                    for (let j = 0; j < N; j++) {
+                      const gx = -maxR * 0.88 + (j + 0.5) * step;
+                      const gy = -maxR * 0.88 + (i + 0.5) * step;
+                      if (insidePoly(gx, gy)) {
+                        const rotZ = (topic === "area" ? 1.0 : evalCurl(gx, gy, 0)[2]) * sgn;
+                        const dA = step * step;
+                        dblIntFull += rotZ * dA;
+                        tileX.push(gx); tileY.push(gy); tileCurl.push(rotZ);
+
+                        // Микро-круговорот (шестерёнка) внутри плитки
+                        const rG = step * 0.32;
+                        const dir = rotZ >= 0 ? 1 : -1;
+                        for (let k = 0; k <= 10; k++) {
+                          const a = dir * (-2.2 + (4.4 * k) / 10);
+                          gearX.push(gx + rG * Math.cos(a));
+                          gearY.push(gy + rG * Math.sin(a));
+                        }
+                        gearX.push(null); gearY.push(null);
+
+                        // 3D столбик ротора над плиткой
+                        bar3X.push(gx, gx, null);
+                        bar3Y.push(gy, gy, null);
+                        bar3Z.push(0, rotZ * 0.45 * prog, null);
+                      }
+                    }
+                  }
+
+                  // 3D: столбики ротора (Q_x - P_y) над областью D и контур C на z=0
+                  traces.push({
+                    type: "scatter3d", mode: "lines",
+                    x: bar3X, y: bar3Y, z: bar3Z,
+                    line: { color: "#7c3aed", width: 5 },
+                    name: "Столбики ротора (Q_x − P_y)",
+                  });
+                  traces.push({
+                    type: "scatter3d", mode: "lines",
+                    x: cX, y: cY, z: cZ,
+                    line: { color: "rgba(37,99,235,0.3)", width: 3, dash: "dot" },
+                  });
+                  traces.push({
+                    type: "scatter3d", mode: "lines",
+                    x: actX, y: actY, z: actZ,
+                    line: { color: "#2563eb", width: 7 },
+                    name: "Граница C = Bd(D)",
+                  });
+
+                  // 2D: плитки, шестерёнки (или секторы площади) и стрелки обхода границы
+                  if (topic === "area" && actX.length >= 2) {
+                    const fanX = [0, ...actX, 0];
+                    const fanY = [0, ...actY, 0];
+                    traces.push({
+                      type: "scatter", mode: "lines",
+                      x: fanX, y: fanY, xaxis: "x", yaxis: "y",
+                      fill: "toself", fillcolor: "rgba(16,185,129,0.26)",
+                      line: { color: "#059669", width: 1.5 },
+                    });
+                  } else {
+                    traces.push({
+                      type: "scatter", mode: "markers",
+                      x: tileX, y: tileY, xaxis: "x", yaxis: "y",
+                      marker: {
+                        size: Math.max(10, Math.min(26, 170 / N)),
+                        symbol: "square",
+                        color: tileCurl,
+                        colorscale: [[0, "#3b82f6"], [0.5, "#e2e8f0"], [1, "#ef4444"]],
+                        opacity: 0.55,
+                      },
+                    });
+                    traces.push({
+                      type: "scatter", mode: "lines",
+                      x: gearX, y: gearY, xaxis: "x", yaxis: "y",
+                      line: { color: "#4f46e5", width: 1.4 },
+                    });
+                  }
+
+                  traces.push({
+                    type: "scatter", mode: "lines",
+                    x: cX, y: cY, xaxis: "x", yaxis: "y",
+                    line: { color: "rgba(37,99,235,0.3)", width: 2, dash: "dash" },
+                  });
+                  traces.push({
+                    type: "scatter", mode: "lines",
+                    x: actX, y: actY, xaxis: "x", yaxis: "y",
+                    line: { color: "#1d4ed8", width: 4 },
+                  });
+
+                  title3D = topic === "area"
+                    ? "3D: Поле F = ½[-y, x] имеет постоянный ротор Q_x − P_y ≡ 1 над областью D"
+                    : "3D: Высота столбиков = локальный вихрь (Q_x − P_y) внутри области D";
+                  title2D = topic === "area"
+                    ? "2D: Площадь заметается секторами dA = ½(x dy − y dx) при обходе края"
+                    : "2D: Микро-вихри внутри плиток взаимно гасятся на внутренних стенках, выживает только край C";
+
+                  dom.metrics.innerHTML = `
+                    <span>∮_C F·ds (по краю) = ${lineIntFull.toFixed(3)}</span>
+                    <span style="color:#94a3b8;">|</span>
+                    <span style="color:#38bdf8;">∬_D (Q_x − P_y) dA (внутри) ≈ ${dblIntFull.toFixed(3)}</span>
+                    <span style="color:#94a3b8;">|</span>
+                    <span style="color:#4ade80;">Накоплено: ${lineIntProg.toFixed(3)}</span>
+                  `;
+
+                  dom.cards.innerHTML = `
+                    <div class="sc-card"><b>Шаг 1. Положительная ориентация C</b>Идём по забору <code>${sgn > 0 ? "против часовой (область слева)" : "по часовой (−C)"}</code>.<br/>Параметризация: <code>[${state.X}; ${state.Y}]</code></div>
+                    <div class="sc-card"><b>Шаг 2. Локальный вихрь (2D-ротор)</b>В каждой микро-плитке считаем <code>∂Q/∂x − ∂P/∂y</code>.<br/>Внутренние стенки соседних плиток сокращаются!</div>
+                    <div class="sc-card"><b>Шаг 3. Формула Грина</b>Работа по забору = сумма вихрей внутри:<br/><code>∮_C (P dx + Q dy) = ∬_D (Q_x − P_y) dx dy</code></div>
+                    <div class="sc-card"><b>Шаг 4. Сверка интегралов</b>По границе: <code>∮ = ${lineIntFull.toFixed(3)}</code><br/>По сетке плиток: <code>∬ ≈ ${dblIntFull.toFixed(3)}</code> ${state.note ? "<br/>" + state.note : ""}</div>
+                  `;
+                }
+
+                // =====================================================================
+                // ТЕМА 3: КОНСЕРВАТИВНЫЕ ПОЛЯ, ПОТЕНЦИАЛ И ЛОВУШКА С «ДЫРКОЙ» В (0,0)
+                // =====================================================================
+                else if (topic === "conserv") {
+                  const R = 2.2;
+                  const rLoop = Number(state.p1 ?? 1.0);
+                  const cx = Number(state.p2 ?? 0.3);
+                  const cy = Number(state.p3 ?? 0.0);
+
+                  // Численно строим карту потенциала f(x,y) интегрированием буквой «Г» (0,0)->(x,0)->(x,y)
+                  // А для поля с дыркой показываем винтовой геликоид θ = atan2(y,x)
+                  const N = 28;
+                  const sX = [], sY = [], sZ = [];
+                  for (let i = 0; i < N; i++) {
+                    const yv = -R + (2 * R * i) / (N - 1);
+                    const rX = [], rY = [], rZ = [];
+                    for (let j = 0; j < N; j++) {
+                      const xv = -R + (2 * R * j) / (N - 1);
+                      let pot = 0;
+                      if (state.has_hole) {
+                        pot = Math.atan2(yv, xv);
+                      } else {
+                        const K = 16;
+                        for (let k = 0; k < K; k++) {
+                          const xm = ((k + 0.5) / K) * xv;
+                          pot += fnP(0, 0, xm, 0, 0) * (xv / K);
+                        }
+                        for (let k = 0; k < K; k++) {
+                          const ym = ((k + 0.5) / K) * yv;
+                          pot += fnQ(0, 0, xv, ym, 0) * (yv / K);
+                        }
+                      }
+                      rX.push(xv); rY.push(yv); rZ.push(pot * 0.45);
+                    }
+                    sX.push(rX); sY.push(rY); sZ.push(rZ);
+                  }
+
+                  traces.push({
+                    type: "surface", x: sX, y: sY, z: sZ,
+                    colorscale: [[0, "#3b82f6"], [0.5, "#a855f7"], [1, "#ec4899"]],
+                    showscale: false, opacity: 0.72,
+                  });
+
+                  // Пробный замкнутый контур вокруг (cx, cy) радиуса rLoop
+                  const M = 120;
+                  const lX = [], lY = [], lZ = [];
+                  let loopWork = 0;
+                  for (let i = 0; i <= M; i++) {
+                    const a = (2 * Math.PI * i * prog) / M;
+                    const xi = cx + rLoop * Math.cos(a);
+                    const yi = cy + rLoop * Math.sin(a);
+                    lX.push(xi); lY.push(yi);
+                    lZ.push(state.has_hole ? Math.atan2(yi, xi) * 0.45 : 0);
+                    if (i > 0) {
+                      const xm = 0.5 * (lX[i] + lX[i - 1]);
+                      const ym = 0.5 * (lY[i] + lY[i - 1]);
+                      const dx = lX[i] - lX[i - 1];
+                      const dy = lY[i] - lY[i - 1];
+                      loopWork += fnP(0, 0, xm, ym, 0) * dx + fnQ(0, 0, xm, ym, 0) * dy;
+                    }
+                  }
+
+                  traces.push({
+                    type: "scatter3d", mode: "lines",
+                    x: lX, y: lY, z: lZ,
+                    line: { color: "#16a34a", width: 7 },
+                  });
+
+                  // 2D поле стрелок + пробная петля + выколотая точка (0,0)
+                  const arrX = [], arrY = [];
+                  const G = 12;
+                  for (let i = 0; i < G; i++) {
+                    for (let j = 0; j < G; j++) {
+                      const gx = -R * 0.9 + (2 * R * 0.9 * j) / (G - 1);
+                      const gy = -R * 0.9 + (2 * R * 0.9 * i) / (G - 1);
+                      if (state.has_hole && Math.hypot(gx, gy) < 0.25) continue;
+                      const u = fnP(0, 0, gx, gy, 0), v = fnQ(0, 0, gx, gy, 0);
+                      const m = Math.hypot(u, v);
+                      if (m > 1e-5) {
+                        const len = 0.22;
+                        arrX.push(gx, gx + (u / m) * len, null);
+                        arrY.push(gy, gy + (v / m) * len, null);
+                      }
+                    }
+                  }
+                  traces.push({
+                    type: "scatter", mode: "lines",
+                    x: arrX, y: arrY, xaxis: "x", yaxis: "y",
+                    line: { color: "rgba(13,148,136,0.55)", width: 1.5 },
+                  });
+                  traces.push({
+                    type: "scatter", mode: "lines",
+                    x: lX, y: lY, xaxis: "x", yaxis: "y",
+                    line: { color: Math.abs(loopWork) > 0.2 ? "#dc2626" : "#16a34a", width: 4 },
+                  });
+                  if (state.has_hole) {
+                    traces.push({
+                      type: "scatter", mode: "markers+text",
+                      x: [0], y: [0], xaxis: "x", yaxis: "y",
+                      marker: { size: 14, color: "#fff", line: { width: 3.5, color: "#dc2626" } },
+                      text: ["⚠️ ДЫРКА (0,0)"], textposition: "top center",
+                    });
+                  }
+
+                  const enclosesHole = state.has_hole && Math.hypot(cx, cy) < rLoop;
+                  const rotSample = evalCurl(0.7, 0.6, 0)[2];
+                  title3D = state.has_hole
+                    ? "3D: Из-за дырки в (0,0) «потенциал» atan2(y,x) рвётся на скачок 2π (винтовая лестница)"
+                    : "3D: Гладкий ландшафт потенциала f(x,y), для которого F = ∇f";
+                  title2D = "2D: Подвигай центр петли (cx, cy) ползунками и посмотри на циркуляцию ∮_C F·ds";
+
+                  dom.metrics.innerHTML = `
+                    <span>Ротор Q_x − P_y = ${rotSample.toFixed(3)}</span>
+                    <span style="color:#94a3b8;">|</span>
+                    <span style="color:${Math.abs(loopWork) > 0.2 ? "#f87171" : "#4ade80"};">Работа по петле ∮_C F·ds = ${loopWork.toFixed(3)}</span>
+                  `;
+                  dom.cards.innerHTML = `
+                    <div class="sc-card"><b>Шаг 1. Проверка ротора</b>Вдали от особенностей: <code>∂Q/∂x − ∂P/∂y ≈ ${rotSample.toFixed(3)}</code></div>
+                    <div class="sc-card"><b>Шаг 2. Есть ли «дырки» внутри петли?</b>${state.has_hole ? (enclosesHole ? "🚨 Петля ОХВАТЫВАЕТ прокол (0,0)! Теорему Грина применять нельзя!" : "✅ Вы сдвинули петлю в сторону от дырки (0,0) — внутри петли поле гладкое!") : "✅ Поле гладкое на всей плоскости ℝ² без проколов."}</div>
+                    <div class="sc-card"><b>Шаг 3. Интеграл по замкнутой петле</b><code>∮_C F·ds = ${loopWork.toFixed(3)}</code><br/>${Math.abs(loopWork) > 0.2 ? "Работа ≠ 0 → поле НЕ консервативно!" : "Работа = 0 → потенциал существует!"}</div>
+                    <div class="sc-card"><b>Шаг 4. Восстановление потенциала f(x,y)</b>${state.has_hole ? "При обходе вокруг (0,0) высота меняется на 2π — единой функции f(x,y) нет." : "Интегрируем буквой «Г» от (0,0) до (x,y): сначала по x, затем по y."}</div>
+                  `;
+                }
+
+                // =====================================================================
+                // ТЕМА 4, 5, 6, 7, 8: ПОВЕРХНОСТИ Φ(s,t), НОРМАЛЬ, ∬ f dA, FLUX, СТОКС
+                // =====================================================================
+                else if (["surface", "tangent", "scalar", "flux", "stokes"].includes(topic)) {
+                  const Ns = Math.max(12, Math.round(Number(state.p1 ?? 18)));
+                  const Nt = Ns;
+                  const morph = topic === "surface" ? prog : 1.0;
+                  const sMax = topic === "surface" ? s1 : (s0 + prog * (s1 - s0));
+
+                  function evalPhi(sv, tv) {
+                    const x3 = fnX(sv, tv, sv, tv, 0);
+                    const y3 = fnY(sv, tv, x3, tv, 0);
+                    const z3 = fnZ(sv, tv, x3, y3, 0);
+                    if (topic === "surface") {
+                      // Плавная деформация плоского коврика (s, t, 0) в 3D поверхность Φ(s,t)
+                      const flatX = (sv - 0.5 * (s0 + s1)) * 0.55;
+                      const flatY = (tv - 0.5 * (t0 + t1)) * 0.55;
+                      return [
+                        (1 - morph) * flatX + morph * x3,
+                        (1 - morph) * flatY + morph * y3,
+                        morph * z3,
+                      ];
+                    }
+                    return [x3, y3, z3];
+                  }
+
+                  function evalPartials(sv, tv) {
+                    const h = 1e-3;
+                    const ps1 = evalPhi(sv + h, tv), ps0 = evalPhi(sv - h, tv);
+                    const pt1 = evalPhi(sv, tv + h), pt0 = evalPhi(sv, tv - h);
+                    const Phi_s = [(ps1[0] - ps0[0]) / (2 * h), (ps1[1] - ps0[1]) / (2 * h), (ps1[2] - ps0[2]) / (2 * h)];
+                    const Phi_t = [(pt1[0] - pt0[0]) / (2 * h), (pt1[1] - pt0[1]) / (2 * h), (pt1[2] - pt0[2]) / (2 * h)];
+                    const nx = (Phi_s[1] * Phi_t[2] - Phi_s[2] * Phi_t[1]) * sgn;
+                    const ny = (Phi_s[2] * Phi_t[0] - Phi_s[0] * Phi_t[2]) * sgn;
+                    const nz = (Phi_s[0] * Phi_t[1] - Phi_s[1] * Phi_t[0]) * sgn;
+                    const dA = Math.hypot(nx, ny, nz);
+                    return { Phi_s, Phi_t, n: [nx, ny, nz], dA };
+                  }
+
+                  const surfX = [], surfY = [], surfZ = [], surfC = [];
+                  const ds = (sMax - s0) / Math.max(1, Ns);
+                  const dt = (t1 - t0) / Math.max(1, Nt);
+                  let totalArea = 0;
+                  let mainIntegral = 0;
+
+                  for (let i = 0; i <= Ns; i++) {
+                    const sv = s0 + (sMax - s0) * (i / Ns);
+                    const rX = [], rY = [], rZ = [], rC = [];
+                    for (let j = 0; j <= Nt; j++) {
+                      const tv = t0 + (t1 - t0) * (j / Nt);
+                      const [px, py, pz] = evalPhi(sv, tv);
+                      const { n, dA } = evalPartials(sv, tv);
+                      const fVal = fnF(sv, tv, px, py, pz);
+                      const Fvec = [fnP(sv, tv, px, py, pz), fnQ(sv, tv, px, py, pz), fnR(sv, tv, px, py, pz)];
+                      const curlVec = evalCurl(px, py, pz);
+
+                      let cVal = pz;
+                      if (topic === "scalar") cVal = fVal;
+                      else if (topic === "flux") cVal = Fvec[0] * n[0] + Fvec[1] * n[1] + Fvec[2] * n[2];
+                      else if (topic === "stokes") cVal = curlVec[0] * n[0] + curlVec[1] * n[1] + curlVec[2] * n[2];
+
+                      rX.push(px); rY.push(py); rZ.push(pz); rC.push(cVal);
+
+                      if (i < Ns && j < Nt) {
+                        const sm = sv + 0.5 * ds, tm = tv + 0.5 * dt;
+                        const [mx, my, mz] = evalPhi(sm, tm);
+                        const mid = evalPartials(sm, tm);
+                        const cellArea = mid.dA * ds * dt;
+                        totalArea += cellArea;
+                        if (topic === "scalar") {
+                          mainIntegral += fnF(sm, tm, mx, my, mz) * cellArea;
+                        } else if (topic === "flux") {
+                          const Fm = [fnP(sm, tm, mx, my, mz), fnQ(sm, tm, mx, my, mz), fnR(sm, tm, mx, my, mz)];
+                          mainIntegral += (Fm[0] * mid.n[0] + Fm[1] * mid.n[1] + Fm[2] * mid.n[2]) * ds * dt;
+                        } else if (topic === "stokes") {
+                          const cm = evalCurl(mx, my, mz);
+                          mainIntegral += (cm[0] * mid.n[0] + cm[1] * mid.n[1] + cm[2] * mid.n[2]) * ds * dt;
+                        }
+                      }
+                    }
+                    surfX.push(rX); surfY.push(rY); surfZ.push(rZ); surfC.push(rC);
+                  }
+
+                  traces.push({
+                    type: "surface",
+                    x: surfX, y: surfY, z: surfZ, surfacecolor: surfC,
+                    colorscale: topic === "flux" || topic === "stokes"
+                      ? [[0, "#dc2626"], [0.5, "#f8fafc"], [1, "#16a34a"]]
+                      : [[0, "#3b82f6"], [0.5, "#10b981"], [1, "#f59e0b"]],
+                    showscale: false,
+                    opacity: 0.78,
+                  });
+
+                  // Выбранная точка (s*, t*) для темы Касательная плоскость и нормаль
+                  const sFrac = Number(state.p1 ?? 0.35);
+                  const tFrac = Number(state.p2 ?? 0.45);
+                  const sStar = s0 + (topic === "tangent" ? sFrac : 0.5) * (s1 - s0);
+                  const tStar = t0 + (topic === "tangent" ? tFrac : 0.5) * (t1 - t0);
+                  const [p0x, p0y, p0z] = evalPhi(sStar, tStar);
+                  const { Phi_s, Phi_t, n, dA } = evalPartials(sStar, tStar);
+
+                  if (topic === "tangent") {
+                    const cellScale = Number(state.p3 ?? 0.45);
+                    // Параллелограмм касательной клетки Phi_s * ds и Phi_t * dt
+                    const pA = [p0x + Phi_s[0] * cellScale, p0y + Phi_s[1] * cellScale, p0z + Phi_s[2] * cellScale];
+                    const pB = [p0x + Phi_t[0] * cellScale, p0y + Phi_t[1] * cellScale, p0z + Phi_t[2] * cellScale];
+                    const pAB = [pA[0] + Phi_t[0] * cellScale, pA[1] + Phi_t[1] * cellScale, pA[2] + Phi_t[2] * cellScale];
+
+                    traces.push({
+                      type: "surface",
+                      x: [[p0x, pA[0]], [pB[0], pAB[0]]],
+                      y: [[p0y, pA[1]], [pB[1], pAB[1]]],
+                      z: [[p0z, pA[2]], [pB[2], pAB[2]]],
+                      colorscale: [[0, "#fde047"], [1, "#facc15"]],
+                      showscale: false, opacity: 0.65,
+                    });
+                    // Векторы Phi_s (синий), Phi_t (бирюзовый) и нормаль Phi_s x Phi_t (красный)
+                    traces.push({
+                      type: "scatter3d", mode: "lines",
+                      x: [p0x, pA[0], null, p0x, pB[0], null, p0x, p0x + n[0] * 0.75],
+                      y: [p0y, pA[1], null, p0y, pB[1], null, p0y, p0y + n[1] * 0.75],
+                      z: [p0z, pA[2], null, p0z, pB[2], null, p0z, p0z + n[2] * 0.75],
+                      line: { color: "#dc2626", width: 7 },
+                    });
+                  }
+
+                  // Стрелки нормалей n и поля F (или ротора ∇×F) на поверхности для Flux и Stokes
+                  if (topic === "flux" || topic === "stokes") {
+                    const nLinesX = [], nLinesY = [], nLinesZ = [];
+                    const fLinesX = [], fLinesY = [], fLinesZ = [];
+                    const G = 5;
+                    for (let i = 1; i < G; i++) {
+                      for (let j = 0; j < G; j++) {
+                        const sv = s0 + (sMax - s0) * (i / G);
+                        const tv = t0 + (t1 - t0) * (j / G);
+                        const [px, py, pz] = evalPhi(sv, tv);
+                        const pt = evalPartials(sv, tv);
+                        const nm = pt.dA || 1;
+                        const sc = 0.35;
+                        nLinesX.push(px, px + (pt.n[0] / nm) * sc, null);
+                        nLinesY.push(py, py + (pt.n[1] / nm) * sc, null);
+                        nLinesZ.push(pz, pz + (pt.n[2] / nm) * sc, null);
+
+                        const vec = topic === "stokes"
+                          ? evalCurl(px, py, pz)
+                          : [fnP(sv, tv, px, py, pz), fnQ(sv, tv, px, py, pz), fnR(sv, tv, px, py, pz)];
+                        const vm = Math.hypot(vec[0], vec[1], vec[2]) || 1;
+                        fLinesX.push(px, px + (vec[0] / vm) * sc * 1.15, null);
+                        fLinesY.push(py, py + (vec[1] / vm) * sc * 1.15, null);
+                        fLinesZ.push(pz, pz + (vec[2] / vm) * sc * 1.15, null);
+                      }
+                    }
+                    traces.push({
+                      type: "scatter3d", mode: "lines",
+                      x: nLinesX, y: nLinesY, z: nLinesZ,
+                      line: { color: "#2563eb", width: 4 },
+                      name: "Нормали n",
+                    });
+                    traces.push({
+                      type: "scatter3d", mode: "lines",
+                      x: fLinesX, y: fLinesY, z: fLinesZ,
+                      line: { color: "#ea580c", width: 4 },
+                      name: topic === "stokes" ? "Вихри ∇×F" : "Поле F",
+                    });
+                  }
+
+                  // Для Теоремы Стокса: считаем криволинейный интеграл по краю-ободку Bd(S) (при s = s1)
+                  let rimIntegral = 0;
+                  if (topic === "stokes") {
+                    const Mr = 100;
+                    const rX = [], rY = [], rZ = [];
+                    for (let k = 0; k <= Mr; k++) {
+                      const tv = t0 + ((t1 - t0) * k) / Mr;
+                      const [bx, by, bz] = evalPhi(s1, tv);
+                      rX.push(bx); rY.push(by); rZ.push(bz);
+                      if (k > 0) {
+                        const xm = 0.5 * (rX[k] + rX[k - 1]);
+                        const ym = 0.5 * (rY[k] + rY[k - 1]);
+                        const zm = 0.5 * (rZ[k] + rZ[k - 1]);
+                        const dx = (rX[k] - rX[k - 1]) * sgn;
+                        const dy = (rY[k] - rY[k - 1]) * sgn;
+                        const dz = (rZ[k] - rZ[k - 1]) * sgn;
+                        rimIntegral += fnP(s1, tv, xm, ym, zm) * dx + fnQ(s1, tv, xm, ym, zm) * dy + fnR(s1, tv, xm, ym, zm) * dz;
+                      }
+                    }
+                    traces.push({
+                      type: "scatter3d", mode: "lines",
+                      x: rX, y: rY, z: rZ,
+                      line: { color: "#16a34a", width: 8 },
+                      name: "Ободок Bd(S)",
+                    });
+                  }
+
+                  // 2D панель справа: плоский резиновый коврик параметров D = [s0, s1] x [t0, t1]
+                  x2Title = "Параметр s";
+                  y2Title = "Параметр t";
+                  const gSX = [], gSY = [];
+                  const G2 = 10;
+                  for (let i = 0; i <= G2; i++) {
+                    const sv = s0 + ((sMax - s0) * i) / G2;
+                    gSX.push(sv, sv, null); gSY.push(t0, t1, null);
+                  }
+                  for (let j = 0; j <= G2; j++) {
+                    const tv = t0 + ((t1 - t0) * j) / G2;
+                    gSX.push(s0, sMax, null); gSY.push(tv, tv, null);
+                  }
+                  traces.push({
+                    type: "scatter", mode: "lines",
+                    x: gSX, y: gSY, xaxis: "x", yaxis: "y",
+                    line: { color: "#4f46e5", width: 1.5 },
+                  });
+                  if (topic === "tangent") {
+                    traces.push({
+                      type: "scatter", mode: "markers+text",
+                      x: [sStar], y: [tStar], xaxis: "x", yaxis: "y",
+                      marker: { size: 11, color: "#dc2626" },
+                      text: [`(s*, t*) = (${sStar.toFixed(2)}, ${tStar.toFixed(2)})`],
+                      textposition: "top center",
+                    });
+                  }
+
+                  title3D = `3D Поверхность S = Φ(s, t) (${state.flip ? "ориентация −n" : "ориентация +n"})`;
+                  title2D = "2D Плоский резиновый коврик параметров D = [s₀, s₁] × [t₀, t₁]";
+
+                  if (topic === "surface") {
+                    dom.metrics.innerHTML = `<span>Площадь поверхности Area(S) = ∬_D ‖Φ_s × Φ_t‖ ds dt ≈ ${totalArea.toFixed(3)}</span>`;
+                    dom.cards.innerHTML = `
+                      <div class="sc-card"><b>Шаг 1. Плоский коврик D</b>Берём прямоугольник параметров <code>s ∈ [${s0.toFixed(2)}, ${s1.toFixed(2)}]</code>, <code>t ∈ [${t0.toFixed(2)}, ${t1.toFixed(2)}]</code>.</div>
+                      <div class="sc-card"><b>Шаг 2. Отображение Φ(s, t)</b>Формулы <code>X = ${state.X}</code>, <code>Y = ${state.Y}</code>, <code>Z = ${state.Z}</code> гнут коврик в 3D.</div>
+                      <div class="sc-card"><b>Шаг 3. Координатная сетка на S</b>Линии <code>s = const</code> и <code>t = const</code> превращаются в меридианы и параллели на поверхности.</div>
+                      <div class="sc-card"><b>Шаг 4. Площадь поверхности</b>Сумма площадей всех кривых клеток: <code>Area(S) ≈ ${totalArea.toFixed(3)}</code></div>
+                    `;
+                  } else if (topic === "tangent") {
+                    const isRegular = dA > 1e-3;
+                    dom.metrics.innerHTML = `
+                      <span>‖Φ_s × Φ_t‖ = ${dA.toFixed(4)}</span>
+                      <span style="color:#94a3b8;">|</span>
+                      <span style="color:${isRegular ? "#4ade80" : "#f87171"};">${isRegular ? "✅ Регулярная точка" : "⚠️ ОСОБАЯ ТОЧКА (клетка схлопнулась!)"}</span>
+                    `;
+                    dom.cards.innerHTML = `
+                      <div class="sc-card"><b>Шаг 1. Касательные векторы Φ_s и Φ_t</b>В точке <code>(${sStar.toFixed(2)}, ${tStar.toFixed(2)})</code>:<br/><code>Φ_s = [${Phi_s.map(v => v.toFixed(2)).join(", ")}]</code><br/><code>Φ_t = [${Phi_t.map(v => v.toFixed(2)).join(", ")}]</code></div>
+                      <div class="sc-card"><b>Шаг 2. Вектор нормали n = Φ_s × Φ_t</b>Перпендикулярен поверхности:<br/><code>n = [${n.map(v => v.toFixed(2)).join(", ")}]</code></div>
+                      <div class="sc-card"><b>Шаг 3. Площадь микро-клетки dA</b>Длина векторного произведения:<br/><code>‖Φ_s × Φ_t‖ = ${dA.toFixed(4)}</code></div>
+                      <div class="sc-card"><b>Шаг 4. Тест регулярности</b>${isRegular ? "✅ Нормаль ненулевая — касательная плоскость существует." : "🚨 На полюсе сферы s=0 или s=π вся сторона коврика стянута в точку, Φ_s×Φ_t = 0!"}</div>
+                    `;
+                  } else if (topic === "scalar") {
+                    dom.metrics.innerHTML = `
+                      <span>∬_S f dA ≈ ${mainIntegral.toFixed(3)}</span>
+                      <span style="color:#94a3b8;">|</span>
+                      <span style="color:#38bdf8;">Площадь ∬_S 1 dA ≈ ${totalArea.toFixed(3)}</span>
+                    `;
+                    dom.cards.innerHTML = `
+                      <div class="sc-card"><b>Шаг 1. Элемент площади лоскутка dA</b>Клетка <code>ds dt</code> при натяжении в 3D растягивается в <code>dA = ‖Φ_s × Φ_t‖ ds dt</code>.</div>
+                      <div class="sc-card"><b>Шаг 2. Плотность / температура f(x,y,z)</b>В каждой точке поверхности вычисляем <code>f = ${state.f}</code> (показана цветом).</div>
+                      <div class="sc-card"><b>Шаг 3. Сведение к двойному по коврику D</b><code>∬_S f dA = ∬_D f(Φ(s,t)) · ‖Φ_s × Φ_t‖ ds dt</code></div>
+                      <div class="sc-card"><b>Шаг 4. Итоговая масса и площадь</b>Масса: <code>∬_S f dA ≈ ${mainIntegral.toFixed(3)}</code><br/>Площадь: <code>${totalArea.toFixed(3)}</code> ${state.note ? "<br/>" + state.note : ""}</div>
+                    `;
+                  } else if (topic === "flux") {
+                    dom.metrics.innerHTML = `
+                      <span>Поток ∬_S F · dA ≈ ${mainIntegral.toFixed(3)}</span>
+                      <span style="color:#94a3b8;">|</span>
+                      <span style="color:#38bdf8;">Ориентация: ${state.flip ? "−(Φ_s × Φ_t)" : "+(Φ_s × Φ_t)"}</span>
+                    `;
+                    dom.cards.innerHTML = `
+                      <div class="sc-card"><b>Шаг 1. Ориентация «сачка» S</b>Выбираем сторону нормали <code>dA = ${state.flip ? "−" : "+"}(Φ_s × Φ_t) ds dt</code> (кнопка «Сменить ориентацию»).</div>
+                      <div class="sc-card"><b>Шаг 2. Скалярное произведение F · n</b>Поток, скользящий вдоль поверхности (90°), даёт 0. В зачёт идёт только пробивающий сачок насквозь!</div>
+                      <div class="sc-card"><b>Шаг 3. Формула расчёта потока</b><code>∬_S F · dA = ∬_D F(Φ(s,t)) · (Φ_s × Φ_t) ds dt</code></div>
+                      <div class="sc-card"><b>Шаг 4. Итоговый поток (Flux)</b><code>Flux ≈ ${mainIntegral.toFixed(3)}</code> ${state.note ? "<br/>" + state.note : ""}</div>
+                    `;
+                  } else if (topic === "stokes") {
+                    dom.metrics.innerHTML = `
+                      <span>∮_Bd(S) F·ds (по ободку) ≈ ${rimIntegral.toFixed(3)}</span>
+                      <span style="color:#94a3b8;">|</span>
+                      <span style="color:#38bdf8;">∬_S (∇×F)·dA (поток ротора) ≈ ${mainIntegral.toFixed(3)}</span>
+                    `;
+                    dom.cards.innerHTML = `
+                      <div class="sc-card"><b>Шаг 1. Ободок Bd(S) и правило правой руки</b>Большой палец — по нормали купола, загнутые пальцы показывают обход зелёного ободка.</div>
+                      <div class="sc-card"><b>Шаг 2. 3D-ротор ∇ × F (ось микро-вихря)</b>В каждой точке плёнки считаем вектор вихря <code>∇×F = (R_y−Q_z, P_z−R_x, Q_x−P_y)</code>.</div>
+                      <div class="sc-card"><b>Шаг 3. Суперсила Стокса (смена плёнки)</b>Выбирай в пресетах полусферу, плоский диск или параболоид с тем же ободком — поток ротора не меняется!</div>
+                      <div class="sc-card"><b>Шаг 4. Равенство Стокса</b>По ободку: <code>∮ ≈ ${rimIntegral.toFixed(3)}</code><br/>Поток ротора: <code>∬ ≈ ${mainIntegral.toFixed(3)}</code> ${state.note ? "<br/>" + state.note : ""}</div>
+                    `;
+                  }
+                }
+
+                // =====================================================================
+                // ТЕМА 9: ПОЛЯРНЫЕ КООРДИНАТЫ И ЯКОБИАН r (dx dy = r dr dθ)
+                // =====================================================================
+                else if (topic === "polar") {
+                  const Nr = Math.max(6, Math.round(Number(state.p1 ?? 14)));
+                  const Nt = 28;
+                  const useJac = Number(state.p2 ?? 1) >= 0.5;
+                  const rMax = s1;
+                  const thMax = t0 + prog * (t1 - t0);
+
+                  const sX = [], sY = [], sZ = [], sC = [];
+                  const rectR = [], rectTh = [], rectC = [];
+                  let intWithR = 0, intWithoutR = 0, areaPolar = 0;
+                  const dr = (rMax - s0) / Nr;
+                  const dth = (thMax - t0) / Nt;
+
+                  for (let i = 0; i <= Nr; i++) {
+                    const rv = s0 + i * dr;
+                    const rowX = [], rowY = [], rowZ = [], rowC = [];
+                    for (let j = 0; j <= Nt; j++) {
+                      const th = t0 + j * dth;
+                      const xv = rv * Math.cos(th);
+                      const yv = rv * Math.sin(th);
+                      const fv = fnF(rv, th, xv, yv, 0);
+                      const eff = useJac ? fv * rv : fv;
+                      rowX.push(xv); rowY.push(yv); rowZ.push(eff * 0.6); rowC.push(rv);
+
+                      if (i < Nr && j < Nt) {
+                        const rm = rv + 0.5 * dr, thm = th + 0.5 * dth;
+                        const xm = rm * Math.cos(thm), ym = rm * Math.sin(thm);
+                        const fm = fnF(rm, thm, xm, ym, 0);
+                        intWithR += fm * rm * dr * dth;
+                        intWithoutR += fm * dr * dth;
+                        areaPolar += rm * dr * dth;
+                        rectR.push(rm); rectTh.push(thm); rectC.push(rm);
+                      }
+                    }
+                    sX.push(rowX); sY.push(rowY); sZ.push(rowZ); sC.push(rowC);
+                  }
+
+                  traces.push({
+                    type: "surface",
+                    x: sX, y: sY, z: sZ, surfacecolor: sC,
+                    colorscale: [[0, "#dbeafe"], [0.5, "#3b82f6"], [1, "#dc2626"]],
+                    showscale: false, opacity: 0.82,
+                  });
+
+                  x2Title = "Радиус r ∈ [r₀, R]";
+                  y2Title = "Угол θ ∈ [θ₀, θ₁]";
+                  traces.push({
+                    type: "scatter", mode: "markers",
+                    x: rectR, y: rectTh, xaxis: "x", yaxis: "y",
+                    marker: {
+                      size: 11, symbol: "square", color: rectC,
+                      colorscale: [[0, "#dbeafe"], [0.5, "#3b82f6"], [1, "#dc2626"]],
+                    },
+                  });
+
+                  title3D = "3D: Полярная сетка мишени (чем больше радиус r, тем сильнее растянута клетка dA = r dr dθ)";
+                  title2D = "2D: В координатах (r, θ) круг с корнями превратился в идеальный прямоугольник!";
+
+                  dom.metrics.innerHTML = `
+                    <span>С якобианом ∬ f(r,θ)·r dr dθ = ${intWithR.toFixed(3)}</span>
+                    <span style="color:#94a3b8;">|</span>
+                    <span style="color:#f87171;">Если забыть r: ∬ f dr dθ = ${intWithoutR.toFixed(3)}</span>
+                  `;
+                  dom.cards.innerHTML = `
+                    <div class="sc-card"><b>Шаг 1. Почему в (x,y) сложно?</b>Пределы круга <code>±√(R²−x²)</code> дают тяжёлые корни. В полярных <code>x = r cos θ, y = r sin θ</code> область — прямоугольник!</div>
+                    <div class="sc-card"><b>Шаг 2. Откуда множитель r?</b>На малом радиусе дуга <code>r dθ</code> крошечная, а на большом радиусе <code>r</code> клетка растягивается в <code>r</code> раз: <code>‖Ψ_r × Ψ_θ‖ = r</code>.</div>
+                    <div class="sc-card"><b>Шаг 3. Что будет, если забыть r?</b>Переключи ползунок «Учитывать якобиан r»: без <code>r</code> получается <code>${intWithoutR.toFixed(3)}</code> вместо правильного <code>${intWithR.toFixed(3)}</code>!</div>
+                    <div class="sc-card"><b>Шаг 4. Итоговый интеграл</b><code>∬_D f dx dy = ${intWithR.toFixed(3)}</code> (площадь сектора: <code>${areaPolar.toFixed(3)}</code>) ${state.note ? "<br/>" + state.note : ""}</div>
+                  `;
+                }
+
+                // =====================================================================
+                // ТЕМА 10: ТРОЙНЫЕ ИНТЕГРАЛЫ И z-SIMPLE ОБЛАСТИ (3D ЛАЗЕРНЫЙ СКАНЕР)
+                // =====================================================================
+                else if (topic === "triple") {
+                  const N = Math.max(10, Math.round(Number(state.p3 ?? 22)));
+                  const xMax = s0 + prog * (s1 - s0);
+                  const dx = (xMax - s0) / N;
+
+                  let totalVol = 0, totalMass = 0;
+                  const colX = [], colY = [], colZ = [];
+                  const shX = [], shY = [];
+
+                  for (let i = 0; i < N; i++) {
+                    const xv = s0 + (i + 0.5) * dx;
+                    const yLow = fnGy1(xv, 0, xv, 0, 0);
+                    const yHigh = fnGy2(xv, 0, xv, 0, 0);
+                    if (yHigh <= yLow) continue;
+                    const dy = (yHigh - yLow) / N;
+                    shX.push(xv, xv, null); shY.push(yLow, yHigh, null);
+
+                    for (let j = 0; j < N; j++) {
+                      const yv = yLow + (j + 0.5) * dy;
+                      const zFloor = fnZ1(xv, yv, xv, yv, 0);
+                      const zCeil = fnZ2(xv, yv, xv, yv, 0);
+                      if (zCeil > zFloor) {
+                        const dz = zCeil - zFloor;
+                        const dV = dx * dy * dz;
+                        totalVol += dV;
+                        const zm = 0.5 * (zFloor + zCeil);
+                        totalMass += fnF(xv, yv, xv, yv, zm) * dV;
+
+                        if (i % 2 === 0 && j % 2 === 0) {
+                          colX.push(xv, xv, null);
+                          colY.push(yv, yv, null);
+                          colZ.push(zFloor, zCeil, null);
+                        }
+                      }
+                    }
+                  }
+
+                  // Луч 3D-лазера в точке (x*, y*)
+                  const uFrac = Number(state.p1 ?? 0.35);
+                  const vFrac = Number(state.p2 ?? 0.35);
+                  const lx = s0 + uFrac * (s1 - s0);
+                  const ly1 = fnGy1(lx, 0, lx, 0, 0);
+                  const ly2 = fnGy2(lx, 0, lx, 0, 0);
+                  const ly = ly1 + vFrac * Math.max(0, ly2 - ly1);
+                  const lz1 = fnZ1(lx, ly, lx, ly, 0);
+                  const lz2 = Math.max(lz1, fnZ2(lx, ly, lx, ly, 0));
+
+                  // Столбики тела W от пола Z1 до потолка Z2
+                  traces.push({
+                    type: "scatter3d", mode: "lines",
+                    x: colX, y: colY, z: colZ,
+                    line: { color: "rgba(37,99,235,0.48)", width: 4 },
+                    name: "Вертикальные столбики по z",
+                  });
+
+                  // Лазерный луч снизу вверх через пол (lx, ly, lz1) и потолок (lx, ly, lz2)
+                  traces.push({
+                    type: "scatter3d", mode: "lines+markers+text",
+                    x: [lx, lx], y: [ly, ly], z: [lz1, lz2],
+                    line: { color: "#dc2626", width: 9 },
+                    marker: { size: [7, 8], color: ["#16a34a", "#dc2626"] },
+                    text: [`Вход (пол): z₁=${lz1.toFixed(2)}`, `Выход (потолок): z₂=${lz2.toFixed(2)}`],
+                    textposition: ["bottom center", "top center"],
+                  });
+
+                  // 2D панель справа: плоская тень D на полу xy и точка входа лазера (x*, y*)
+                  traces.push({
+                    type: "scatter", mode: "lines",
+                    x: shX, y: shY, xaxis: "x", yaxis: "y",
+                    line: { color: "rgba(79,70,229,0.45)", width: 3 },
+                  });
+                  traces.push({
+                    type: "scatter", mode: "markers+text",
+                    x: [lx], y: [ly], xaxis: "x", yaxis: "y",
+                    marker: { size: 12, color: "#dc2626", line: { width: 2, color: "#fff" } },
+                    text: [`🔦 Лазер (${lx.toFixed(2)}, ${ly.toFixed(2)})`],
+                    textposition: "top center",
+                  });
+
+                  title3D = "3D: Тело W зажато между «полом» z = Z₁(x,y) и «потолком» z = Z₂(x,y)";
+                  title2D = "2D Тень D на плоскости (x, y): двигай луч лазера (x*, y*) ползунками 1 и 2";
+
+                  dom.metrics.innerHTML = `
+                    <span>Объём ∭_W 1 dV ≈ ${totalVol.toFixed(4)}</span>
+                    <span style="color:#94a3b8;">|</span>
+                    <span style="color:#38bdf8;">Интеграл ∭_W f dV ≈ ${totalMass.toFixed(4)}</span>
+                  `;
+                  dom.cards.innerHTML = `
+                    <div class="sc-card"><b>Шаг 1. Тень D на полу (xy-плоскость)</b>Проекция тела вниз: <code>x ∈ [${s0.toFixed(2)}, ${s1.toFixed(2)}]</code>, <code>y ∈ [${state.gy1}, ${state.gy2}]</code>.</div>
+                    <div class="sc-card"><b>Шаг 2. Выстрел 3D-лазером снизу вверх</b>В точке <code>(${lx.toFixed(2)}, ${ly.toFixed(2)})</code> луч входит в пол <code>z₁ = ${lz1.toFixed(2)}</code> и выходит из крыши <code>z₂ = ${lz2.toFixed(2)}</code>.</div>
+                    <div class="sc-card"><b>Шаг 3. Тройная матрёшка интегралов</b>Сначала столбик по <code>z</code> от <code>${state.Z1}</code> до <code>${state.Z2}</code>, затем по <code>y</code>, затем по <code>x</code>.</div>
+                    <div class="sc-card"><b>Шаг 4. Объём и масса тела W</b>Объём: <code>Vol(W) ≈ ${totalVol.toFixed(4)}</code><br/>Масса: <code>∭_W f dV ≈ ${totalMass.toFixed(4)}</code> ${state.note ? "<br/>" + state.note : ""}</div>
+                  `;
+                }
+
+                const layout = {
+                  template: "plotly_white",
+                  paper_bgcolor: "#ffffff",
+                  plot_bgcolor: "#f8fafc",
+                  margin: { l: 8, r: 8, t: 30, b: 8 },
+                  showlegend: false,
+                  uirevision: "keep_sc_cam",
+                  annotations: [
+                    { text: `<b>${title3D}</b>`, x: 0.28, y: 1.03, xref: "paper", yref: "paper", showarrow: false, font: { size: 12, color: "#0f172a" } },
+                    { text: `<b>${title2D}</b>`, x: 0.82, y: 1.03, xref: "paper", yref: "paper", showarrow: false, font: { size: 12, color: "#0f172a" } },
+                  ],
+                  scene: {
+                    domain: { x: [0.0, 0.58], y: [0.0, 0.97] },
+                    xaxis: { title: "x", gridcolor: "#e2e8f0" },
+                    yaxis: { title: "y", gridcolor: "#e2e8f0" },
+                    zaxis: { title: "z", gridcolor: "#e2e8f0" },
+                    camera: { eye: currentEye, up: { x: 0, y: 0, z: 1 } },
+                  },
+                  xaxis: {
+                    domain: [0.64, 0.99],
+                    title: x2Title,
+                    gridcolor: "#e2e8f0",
+                    zeroline: true,
+                    zerolinecolor: "#94a3b8",
+                  },
+                  yaxis: {
+                    domain: [0.08, 0.94],
+                    title: y2Title,
+                    gridcolor: "#e2e8f0",
+                    zeroline: true,
+                    zerolinecolor: "#94a3b8",
+                  },
+                };
+
+                Plotly.react(dom.plot, traces, layout, { displayModeBar: true, displaylogo: false, responsive: true });
+              });
+            }
+
+            syncUI();
+            renderScene();
+          }
+        };
+        """
+
+        state_json = traitlets.Unicode("{}").tag(sync=True)
+        presets_json = traitlets.Unicode("[]").tag(sync=True)
+        api_key = traitlets.Unicode("").tag(sync=True)
+        cmd_seq = traitlets.Int(0).tag(sync=True)
+        cmd_request = traitlets.Dict({}).tag(sync=True)
+
+        def __init__(self, initial_state, presets, initial_key="", **kwargs):
+            super().__init__(
+                state_json=json.dumps(initial_state, ensure_ascii=False),
+                presets_json=json.dumps(presets, ensure_ascii=False),
+                api_key=initial_key, cmd_seq=0, cmd_request={}, **kwargs,
+            )
+            self.observe(self._on_cmd, names=["cmd_request"])
+
+        def _on_cmd(self, change):
+            req = change.get("new") or {}
+            if not req:
+                return
+            text = str(req.get("command") or "").strip()
+            use_ai = bool(req.get("use_ai", False))
+            img = str(req.get("image_b64") or "").strip()
+            mime = str(req.get("image_mime") or "image/png")
+            cur = req.get("current_state") or json.loads(self.state_json)
+            key = (self.api_key or env_key or "").strip()
+            if img or use_ai:
+                st, ok, msg = ask_gemini_surface_ai(text, key, cur, img, mime)
+                if not ok:
+                    st = dict(cur)
+                    st["status"] = msg
+                self.state_json = json.dumps(st, ensure_ascii=False)
+                return
+            if not text:
+                return
+            st, handled = parse_surface_command(text, cur)
+            if not handled and key:
+                st, handled, msg = ask_gemini_surface_ai(text, key, cur)
+                if not handled:
+                    st = dict(cur)
+                    st["status"] = msg
+            if not handled:
+                st = dict(cur)
+                st["status"] = f"💬 Не распознал «{text}». Назови тему (Грин, Стокс, поток, полярные…) или нажми 🤖."
+            self.state_json = json.dumps(st, ensure_ascii=False)
+
+    surface_widget = mo.ui.anywidget(
+        SurfaceCalculusStudio(
+            initial_state=dict(SURF_PRESETS["green_ellipse"]),
+            presets=_presets,
+            initial_key="",
+        )
+    )
+    return (
+        SURF_PRESETS,
+        SurfaceCalculusStudio,
+        ask_gemini_surface_ai,
+        parse_surface_command,
+        surface_widget,
+    )
+
+
+@app.cell
+def _(mo, studio_widget, surface_widget):
+    mo.ui.tabs(
+        {
+            "🌊 Часть 1 · Кривые, поля, интегралы (Л.17–20)": studio_widget,
+            "🧮 Часть 2 · Грин · Поверхности · Стокс · Тройные (Л.21–25)": surface_widget,
+        }
+    )
+    return
+
+
 if __name__ == "__main__":
     import argparse
     import os
     import subprocess
     import sys
 
-    parser = argparse.ArgumentParser(description="Vector Field, Paths & Line Integrals 3D/2D Studio")
+    parser = argparse.ArgumentParser(description="Vector Calculus 3D/2D Studio (Lectures 17-25)")
     parser.add_argument("--host", default="127.0.0.1", help="Host interface")
     parser.add_argument("--port", type=int, default=8000, help="Port number")
     parser.add_argument("--no-browser", action="store_true", help="Do not open browser")
@@ -3957,15 +5764,8 @@ if __name__ == "__main__":
     actual_port = int(os.environ.get("PORT", args.port))
     mode = "edit" if args.marimo_edit else "run"
     cmd = [
-        sys.executable,
-        "-m",
-        "marimo",
-        mode,
-        os.path.abspath(__file__),
-        "--host",
-        args.host,
-        "--port",
-        str(actual_port),
+        sys.executable, "-m", "marimo", mode, os.path.abspath(__file__),
+        "--host", args.host, "--port", str(actual_port),
     ]
     if args.no_browser or os.environ.get("PORT"):
         cmd.append("--headless")
